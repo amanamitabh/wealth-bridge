@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Onboarding.Shared\Onboarding.Shared.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Onboarding.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Applications\Onboarding.Applications.csproj" />
+    <ProjectReference Include="..\Modules\Kyc\Onboarding.Kyc.csproj" />
+    <ProjectReference Include="..\Modules\Support\Onboarding.Support.csproj" />
+    <ProjectReference Include="..\Modules\Platform\Onboarding.Platform.csproj" />
+  </ItemGroup>
+
+</Project>

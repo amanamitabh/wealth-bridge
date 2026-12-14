@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Onboarding.Api/Onboarding.Api.csproj" />
+    <Project Path="src/Onboarding.Shared/Onboarding.Shared.csproj" />
+    <Project Path="src/SupportAgent/SupportAgent.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Applications/">
+    <Project Path="src/Modules/Applications/Onboarding.Applications.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/Onboarding.Identity.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Kyc/">
+    <Project Path="src/Modules/Kyc/Onboarding.Kyc.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Platform/">
+    <Project Path="src/Modules/Platform/Onboarding.Platform.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Support/">
+    <Project Path="src/Modules/Support/Onboarding.Support.csproj" />
+  </Folder>
+</Solution>
