@@ -1,46 +1,80 @@
-using Onboarding.Shared.Security;
 using Onboarding.Api.Extensions;
+using Onboarding.Api.Middleware;
+using Onboarding.Shared.Security;
+using Serilog;
+using Serilog.Events;
+using Serilog.Formatting.Compact;
 
-var builder = WebApplication.CreateBuilder(args);
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentUser, CurrentUser>();
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+try
 {
-    app.MapOpenApi();
+    var builder = WebApplication.CreateBuilder(args);
+
+    builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
+
+    builder.Host.UseSerilog((ctx, services, cfg) =>
+    {
+        cfg.MinimumLevel.Information()
+           .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+           .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+           .ReadFrom.Configuration(ctx.Configuration)
+           .ReadFrom.Services(services)
+           .Enrich.FromLogContext();
+
+        if (ctx.HostingEnvironment.IsDevelopment())
+            cfg.WriteTo.Console();
+        else
+            cfg.WriteTo.Console(new CompactJsonFormatter());   // structured JSON for CloudWatch
+    });
+
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+
+    builder.Services.AddProblemDetails(options =>
+        options.CustomizeProblemDetails = ctx =>
+            ctx.ProblemDetails.Extensions["correlationId"] =
+                ctx.HttpContext.Items[CorrelationIdMiddleware.ItemKey]);
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+    builder.Services.AddApiRateLimiting();
+    builder.Services.AddHealthChecks();
+    builder.Services.AddOpenApi();
+
+    var app = builder.Build();
+
+    app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>
+        ex != null || ctx.Response.StatusCode >= 500 ? LogEventLevel.Error
+        : ctx.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Debug
+        : LogEventLevel.Information);
+    app.UseExceptionHandler();
+    app.UseStatusCodePages();
+    app.UseMiddleware<SecurityHeadersMiddleware>();
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseHttpsRedirection();
+        app.MapOpenApi();
+    }
+
+    app.UseRateLimiter();
+
+    app.MapHealthChecks("/health/live").DisableRateLimiting();
+
+    // Temporary: used to verify the middleware. Delete once real endpoints exist.
+    app.MapGet("/api/ping", () => Results.Ok(new { status = "ok" }))
+       .RequireRateLimiting(RateLimitingExtensions.AuthPolicy);
+
+    app.Run();
 }
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
+catch (Exception ex) when (ex is not HostAbortedException)
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
+    Log.Fatal(ex, "Host terminated unexpectedly");
+}
+finally
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
-app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    Log.CloseAndFlush();
 }
