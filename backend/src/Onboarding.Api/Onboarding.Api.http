@@ -1,6 +1,28 @@
-@Onboarding.Api_HostAddress = http://localhost:5299
+@host=http://localhost:5299
 
-GET {{Onboarding.Api_HostAddress}}/weatherforecast/
+GET {{host}}/health/live
 Accept: application/json
 
-###
+### Register a demo customer
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "customer1@demo.local",
+  "password": "Dev-Customer-123!"
+}
+
+### Login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@demo.local",
+  "password": "Dev-Demo-Password-123!"
+}
+
+### Refresh
+POST {{host}}/api/auth/refresh
+
+### Logout
+POST {{host}}/api/auth/logout

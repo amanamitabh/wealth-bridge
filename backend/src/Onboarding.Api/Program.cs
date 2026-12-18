@@ -1,6 +1,12 @@
 using Onboarding.Api.Extensions;
 using Onboarding.Api.Middleware;
+using Onboarding.Identity;
+using Onboarding.Identity.Infrastructure;
+using Onboarding.Platform;
+using Onboarding.Platform.Infrastructure;
 using Onboarding.Shared.Security;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Serilog;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
@@ -40,8 +46,16 @@ try
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
     builder.Services.AddApiRateLimiting();
-    builder.Services.AddHealthChecks();
+    builder.Services.AddHealthChecks()
+        .AddAsyncCheck("postgres", async ct =>
+        {
+            await using var connection = new NpgsqlConnection(builder.Configuration.GetConnectionString("Onboarding"));
+            await connection.OpenAsync(ct);
+            return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("PostgreSQL is reachable.");
+        }, tags: ["ready"]);
     builder.Services.AddOpenApi();
+    builder.Services.AddIdentityModule(builder.Configuration);
+    builder.Services.AddPlatformModule(builder.Configuration);
 
     var app = builder.Build();
 
@@ -58,15 +72,26 @@ try
     {
         app.UseHttpsRedirection();
         app.MapOpenApi();
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        await db.Database.MigrateAsync();
+        await app.Services.SeedIdentityAsync();
+
+        var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+        await platformDb.Database.MigrateAsync();
     }
 
     app.UseRateLimiter();
+    app.UseAuthentication();
+    app.UseAuthorization();
 
     app.MapHealthChecks("/health/live").DisableRateLimiting();
-
-    // Temporary: used to verify the middleware. Delete once real endpoints exist.
-    app.MapGet("/api/ping", () => Results.Ok(new { status = "ok" }))
-       .RequireRateLimiting(RateLimitingExtensions.AuthPolicy);
+    app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = registration => registration.Tags.Contains("ready")
+    }).DisableRateLimiting();
+    app.MapIdentityEndpoints();
 
     app.Run();
 }
