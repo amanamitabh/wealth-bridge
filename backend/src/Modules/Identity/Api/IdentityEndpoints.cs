@@ -19,6 +19,37 @@ internal sealed record RegisterRequest(string Email, string Password);
 internal sealed record LoginRequest(string Email, string Password);
 internal sealed record AuthResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAtUtc);
 
+internal sealed record ProfileRequest(
+    string? FirstName,
+    string? LastName,
+    DateOnly? DateOfBirth,
+    string? PhoneNumber,
+    string? AddressLine1,
+    string? AddressLine2,
+    string? City,
+    string? Region,
+    string? PostalCode,
+    string? Country,
+    string? EmployerName,
+    string? JobTitle,
+    decimal? AnnualIncome);
+
+internal sealed record ProfileResponse(
+    Guid UserId,
+    string? FirstName,
+    string? LastName,
+    DateOnly? DateOfBirth,
+    string? PhoneNumber,
+    string? AddressLine1,
+    string? AddressLine2,
+    string? City,
+    string? Region,
+    string? PostalCode,
+    string? Country,
+    string? EmployerName,
+    string? JobTitle,
+    decimal? AnnualIncome);
+
 internal static class IdentityEndpoints
 {
     private const string RefreshCookieName = "wb_refresh";
@@ -34,6 +65,10 @@ internal static class IdentityEndpoints
 
         app.MapGet("/api/me", GetMe)
             .RequireAuthorization("Authenticated");
+
+        var profile = app.MapGroup("/api/profile").RequireAuthorization("Customer");
+        profile.MapGet("", GetProfile);
+        profile.MapPut("", UpsertProfile);
     }
 
     private static async Task<IResult> Register(
@@ -271,6 +306,87 @@ internal static class IdentityEndpoints
             roles
         });
     }
+
+    private static async Task<IResult> GetProfile(
+        ICurrentUser currentUser,
+        IdentityDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!currentUser.IsAuthenticated)
+            return Results.Unauthorized();
+
+        var profile = await db.CustomerProfiles
+            .SingleOrDefaultAsync(x => x.CustomerUserId == currentUser.UserId, cancellationToken);
+
+        if (profile is null)
+            return Results.Ok(new ProfileResponse(currentUser.UserId, null, null, null, null, null, null, null, null, null, null, null, null, null));
+
+        return Results.Ok(ToProfileResponse(profile));
+    }
+
+    private static async Task<IResult> UpsertProfile(
+        [FromBody] ProfileRequest request,
+        ICurrentUser currentUser,
+        IdentityDbContext db,
+        IAuditLog audit,
+        HttpContext http,
+        CancellationToken cancellationToken)
+    {
+        if (!currentUser.IsAuthenticated)
+            return Results.Unauthorized();
+
+        if (request.AnnualIncome is < 0)
+            return Results.BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid profile",
+                Detail = "Annual income cannot be negative."
+            });
+
+        var profile = await db.CustomerProfiles
+            .SingleOrDefaultAsync(x => x.CustomerUserId == currentUser.UserId, cancellationToken);
+
+        if (profile is null)
+        {
+            profile = CustomerProfile.Create(currentUser.UserId);
+            await db.CustomerProfiles.AddAsync(profile, cancellationToken);
+        }
+
+        profile.Update(
+            request.FirstName,
+            request.LastName,
+            request.DateOfBirth,
+            request.PhoneNumber,
+            request.AddressLine1,
+            request.AddressLine2,
+            request.City,
+            request.Region,
+            request.PostalCode,
+            request.Country,
+            request.EmployerName,
+            request.JobTitle,
+            request.AnnualIncome);
+
+        await db.SaveChangesAsync(cancellationToken);
+        await audit.WriteAsync(new AuditEvent("identity.profile.updated", "success", currentUser.UserId, CorrelationId(http)), cancellationToken);
+        return Results.Ok(ToProfileResponse(profile));
+    }
+
+    private static ProfileResponse ToProfileResponse(CustomerProfile profile) => new(
+        profile.CustomerUserId,
+        profile.FirstName,
+        profile.LastName,
+        profile.DateOfBirth,
+        profile.PhoneNumber,
+        profile.AddressLine1,
+        profile.AddressLine2,
+        profile.City,
+        profile.Region,
+        profile.PostalCode,
+        profile.Country,
+        profile.EmployerName,
+        profile.JobTitle,
+        profile.AnnualIncome);
 
     private static async Task<IResult> IssueTokensAsync(
         IdentityUser<Guid> user,

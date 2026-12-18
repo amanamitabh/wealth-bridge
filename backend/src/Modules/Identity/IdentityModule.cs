@@ -55,6 +55,8 @@ public static class IdentityModule
                 options.RequireHttpsMetadata = false;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
+                    RoleClaimType = "role",
+                    NameClaimType = "sub",
                     ValidateIssuer = true,
                     ValidIssuer = configuration["Jwt:Issuer"],
                     ValidateAudience = true,
@@ -127,6 +129,14 @@ public static class IdentityModule
             var created = await users.CreateAsync(user, password);
             if (!created.Succeeded)
                 throw new InvalidOperationException($"Demo user {email} could not be created: {string.Join("; ", created.Errors.Select(x => x.Description))}");
+        }
+
+        if (!await users.CheckPasswordAsync(user, password))
+        {
+            var resetToken = await users.GeneratePasswordResetTokenAsync(user);
+            var reset = await users.ResetPasswordAsync(user, resetToken, password);
+            if (!reset.Succeeded)
+                throw new InvalidOperationException($"Demo user {email} password could not be reset: {string.Join("; ", reset.Errors.Select(x => x.Description))}");
         }
 
         if (!await users.IsInRoleAsync(user, role))

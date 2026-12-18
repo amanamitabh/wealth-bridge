@@ -10,6 +10,8 @@ using Npgsql;
 using Serilog;
 using Serilog.Events;
 using Serilog.Formatting.Compact;
+using Onboarding.Applications;
+using Onboarding.Applications.Infrastructure;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -56,6 +58,7 @@ try
     builder.Services.AddOpenApi();
     builder.Services.AddIdentityModule(builder.Configuration);
     builder.Services.AddPlatformModule(builder.Configuration);
+    builder.Services.AddApplicationsModule(builder.Configuration);
 
     var app = builder.Build();
 
@@ -80,6 +83,10 @@ try
 
         var platformDb = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
         await platformDb.Database.MigrateAsync();
+
+        var applicationsDb = scope.ServiceProvider.GetRequiredService<ApplicationsDbContext>();
+        await applicationsDb.Database.MigrateAsync();
+        await app.Services.SeedApplicationsAsync();
     }
 
     app.UseRateLimiter();
@@ -92,6 +99,7 @@ try
         Predicate = registration => registration.Tags.Contains("ready")
     }).DisableRateLimiting();
     app.MapIdentityEndpoints();
+    app.MapApplicationsEndpoints();
 
     app.Run();
 }
