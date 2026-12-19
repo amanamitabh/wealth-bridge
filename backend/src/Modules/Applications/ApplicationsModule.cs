@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Onboarding.Applications.Api;
 using Onboarding.Applications.Domain;
 using Onboarding.Applications.Infrastructure;
+using Onboarding.Shared.Contracts;
 
 namespace Onboarding.Applications;
 
@@ -17,6 +18,7 @@ public static class ApplicationsModule
 
         services.AddDbContext<ApplicationsDbContext>((serviceProvider, options) =>
             options.UseNpgsql(serviceProvider.GetRequiredService<Npgsql.NpgsqlConnection>()));
+        services.AddScoped<IApplicationDirectory, ApplicationDirectory>();
         return services;
     }
 

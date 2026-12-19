@@ -1,26 +1,32 @@
 # WealthBridge
 
-WealthBridge is a secure banking platform for customer onboarding and product applications.
+WealthBridge is a secure banking onboarding platform for customer registration, profile management, product applications, KYC document review, notifications, and support-agent assistance.
 
 ## Features
 
 ### Customer Portal
 - Customer registration and profile management
-- Banking product applications
-- KYC document uploads
-- Application status tracking
+- Banking product applications and status tracking
+- KYC document uploads to private AWS S3 storage
+- KYC status, rejection reasons, and application timeline tracking
 - Approval and rejection notifications
 
+### Reviewer Portal
+- Reviewer queue and application details
+- Under-review, approved, rejected, and information-required decisions
+- KYC document viewing, verification, and rejection
+
 ### Support Assistant
-- Customer issue and ticket summarization
+- Ticket summarization
 - Suggested agent responses
 - Customer sentiment analysis
 - Next-best action recommendations
 
 ## Development Status
 
-- Implemented: API host middleware, shared results/kernel types, PostgreSQL-backed ASP.NET Core Identity, registration, login, JWT access tokens, rotating refresh tokens, logout, `/api/me`, role seeding, Development migrations, Platform audit persistence, and `/health/ready`.
-- Implemented additionally: customer profile CRUD, product catalogue seeding, draft applications, application submission, eligibility checks, application timelines, transactional create/submission audit plus outbox records, and an SES-backed in-process outbox worker.
+- Implemented: API host middleware, ASP.NET Core Identity, JWT access tokens, rotating refresh tokens, logout, role seeding, profile CRUD, product catalogue, application state transitions, audit persistence, and transactional outbox delivery.
+- Implemented: AWS RDS PostgreSQL `wealth_onboarding` migrations and application, platform, identity, and KYC schemas.
+- Implemented: private AWS S3 KYC uploads using presigned URLs, SSE-S3 encryption, file-size/type/magic-byte validation, reviewer document decisions, and application/KYC integration.
 - Intentionally excluded: MFA and email verification. Staff protection depends on strong credentials, lockout, and rate limiting.
 - Deferred: automated tests, architecture boundary tests, the frontend, reviewer transitions, KYC/Support behavior, AWS deployment, and full Compose app containers.
 - Known limitation: RDS migration history and end-to-end RDS auth/audit smoke tests remain to be confirmed. Docker PostgreSQL is stopped. SES sender addresses and AWS credentials must be configured; SES identities must also be verified in the target region.

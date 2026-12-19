@@ -12,6 +12,8 @@ using Serilog.Events;
 using Serilog.Formatting.Compact;
 using Onboarding.Applications;
 using Onboarding.Applications.Infrastructure;
+using Onboarding.Kyc;
+using Onboarding.Kyc.Infrastructure;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -60,6 +62,7 @@ try
     builder.Services.AddIdentityModule(builder.Configuration);
     builder.Services.AddPlatformModule(builder.Configuration);
     builder.Services.AddApplicationsModule(builder.Configuration);
+    builder.Services.AddKycModule(builder.Configuration);
 
     var app = builder.Build();
 
@@ -88,6 +91,9 @@ try
         var applicationsDb = scope.ServiceProvider.GetRequiredService<ApplicationsDbContext>();
         await applicationsDb.Database.MigrateAsync();
         await app.Services.SeedApplicationsAsync();
+
+        var kycDb = scope.ServiceProvider.GetRequiredService<KycDbContext>();
+        await kycDb.Database.MigrateAsync();
     }
 
     app.UseRateLimiter();
@@ -101,6 +107,7 @@ try
     }).DisableRateLimiting();
     app.MapIdentityEndpoints();
     app.MapApplicationsEndpoints();
+    app.MapKycEndpoints();
 
     app.Run();
 }
