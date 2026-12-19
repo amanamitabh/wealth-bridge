@@ -1,6 +1,10 @@
 import { AccountBalanceRounded, MenuRounded } from '@mui/icons-material'
-import { AppBar, Box, Button, Container, IconButton, Toolbar, Typography, useMediaQuery, useTheme } from '@mui/material'
-import { Link as RouterLink, Route, Routes } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { AppBar, Box, Button, CircularProgress, Container, IconButton, Toolbar, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { Link as RouterLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './auth/AuthContext'
+import { LoginPage, RegisterPage } from './pages/AuthPage'
+import DashboardPage from './pages/DashboardPage'
 import LandingPage from './pages/LandingPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import './App.css'
@@ -21,6 +25,7 @@ function Brand() {
 function Header() {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
+  const { user } = useAuth()
 
   return (
     <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: '1px solid #ECECE8', backgroundColor: 'rgba(255,255,255,.96)', backdropFilter: 'blur(12px)' }}>
@@ -28,11 +33,17 @@ function Header() {
         <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 72 }}>
           <Brand />
           {isMobile ? (
-            <IconButton aria-label="Open navigation"><MenuRounded /></IconButton>
+            <IconButton component={RouterLink} to={user ? '/dashboard' : '/login'} aria-label="Open account"><MenuRounded /></IconButton>
           ) : (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Button component={RouterLink} to="/login" color="secondary">Sign in</Button>
-              <Button component={RouterLink} to="/register" variant="contained">Open account</Button>
+              {user ? (
+                <Button component={RouterLink} to="/dashboard" variant="contained">Dashboard</Button>
+              ) : (
+                <>
+                  <Button component={RouterLink} to="/login" color="secondary">Sign in</Button>
+                  <Button component={RouterLink} to="/register" variant="contained">Open account</Button>
+                </>
+              )}
             </Box>
           )}
         </Container>
@@ -52,6 +63,12 @@ function Footer() {
   )
 }
 
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { user, isLoading } = useAuth()
+  if (isLoading) return <Box sx={{ minHeight: 520, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
+  return user ? <>{children}</> : <Navigate to="/login" replace />
+}
+
 export default function App() {
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -59,8 +76,9 @@ export default function App() {
       <Box component="main" sx={{ flex: 1 }}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<PlaceholderPage title="Welcome back" description="Customer and staff sign-in will be connected to the secure Identity API in the next phase." />} />
-          <Route path="/register" element={<PlaceholderPage title="Create your account" description="The registration and profile workflow is next in the implementation plan." />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
           <Route path="*" element={<PlaceholderPage title="Page not found" description="This destination does not exist in the current WealthBridge workflow." />} />
         </Routes>
       </Box>
