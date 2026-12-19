@@ -14,6 +14,7 @@ using Onboarding.Applications;
 using Onboarding.Applications.Infrastructure;
 using Onboarding.Kyc;
 using Onboarding.Kyc.Infrastructure;
+using System.Text.Json.Serialization;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -59,6 +60,8 @@ try
             return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("PostgreSQL is reachable.");
         }, tags: ["ready"]);
     builder.Services.AddOpenApi();
+    builder.Services.ConfigureHttpJsonOptions(options =>
+        options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddIdentityModule(builder.Configuration);
     builder.Services.AddPlatformModule(builder.Configuration);
     builder.Services.AddApplicationsModule(builder.Configuration);

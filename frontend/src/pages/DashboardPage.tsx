@@ -95,7 +95,7 @@ export default function DashboardPage() {
             <Chip icon={<SecurityRounded />} label="Customer account" color="primary" sx={{ mb: 2 }} />
             <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>Your workspace</Typography>
             <Button fullWidth startIcon={<PersonRounded />} sx={{ justifyContent: 'flex-start', background: 'rgba(255,90,31,.08)' }}>Profile</Button>
-            <Button fullWidth startIcon={<DescriptionRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} disabled>Applications</Button>
+            <Button fullWidth startIcon={<DescriptionRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} onClick={() => navigate('/applications')}>Applications</Button>
             <Button fullWidth startIcon={<AccountCircleRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} disabled>KYC documents</Button>
           </CardContent>
         </Card>
