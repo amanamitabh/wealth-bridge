@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Onboarding.Identity.Api;
 using Onboarding.Identity.Infrastructure;
 using Onboarding.Shared.Security;
+using Onboarding.Shared.Contracts;
 
 namespace Onboarding.Identity;
 
@@ -23,6 +24,8 @@ public static class IdentityModule
 
         services.AddDbContext<IdentityDbContext>((serviceProvider, options) =>
             options.UseNpgsql(serviceProvider.GetRequiredService<Npgsql.NpgsqlConnection>()));
+
+        services.AddScoped<ICustomerDirectory, CustomerDirectory>();
 
         services.AddIdentity<IdentityUser<Guid>, IdentityRole<Guid>>(options =>
             {
@@ -73,6 +76,7 @@ public static class IdentityModule
             options.AddPolicy("Authenticated", policy => policy.RequireAuthenticatedUser());
             options.AddPolicy("Customer", policy => policy.RequireRole(Roles.Customer));
             options.AddPolicy("Staff", policy => policy.RequireRole(Roles.Staff));
+            options.AddPolicy("Reviewer", policy => policy.RequireRole(Roles.Reviewer));
         });
 
         return services;

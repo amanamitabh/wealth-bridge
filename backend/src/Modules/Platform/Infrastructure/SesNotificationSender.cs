@@ -32,12 +32,18 @@ internal sealed class SesNotificationSender : IOutboxNotificationSender
             ? "{}"
             : System.Text.Json.JsonSerializer.Serialize(notification.Payload);
 
+        var recipient = notification.Payload is not null
+            && notification.Payload.TryGetValue("recipientEmail", out var resolvedRecipient)
+            && !string.IsNullOrWhiteSpace(resolvedRecipient)
+                ? resolvedRecipient
+                : _toAddress;
+
         var request = new SendEmailRequest
         {
             FromEmailAddress = _fromAddress,
             Destination = new Destination
             {
-                ToAddresses = [_toAddress]
+                ToAddresses = [recipient]
             },
             Content = new EmailContent
             {

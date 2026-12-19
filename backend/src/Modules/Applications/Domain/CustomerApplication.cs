@@ -69,8 +69,8 @@ public sealed class CustomerApplication : Entity
 
     public Result MoveToUnderReview()
     {
-        if (Status != ApplicationStatus.KycPending)
-            return Result.Failure(Error.Conflict("application.invalid_transition", "Only KYC pending applications can enter review."));
+        if (Status != ApplicationStatus.Submitted && Status != ApplicationStatus.KycPending)
+            return Result.Failure(Error.Conflict("application.invalid_transition", "Only submitted or KYC pending applications can enter review."));
 
         Status = ApplicationStatus.UnderReview;
         Touch();
@@ -85,9 +85,15 @@ public sealed class CustomerApplication : Entity
         if (Status != ApplicationStatus.UnderReview)
             return Result.Failure(Error.Conflict("application.invalid_transition", "Only applications under review can be decided."));
 
+        if (decision is ApplicationStatus.Rejected or ApplicationStatus.InfoRequired)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                return Result.Failure(Error.Validation("application.reason_required", "A reason is required for rejection or information-required decisions."));
+        }
+
         Status = decision;
         Touch();
-        _timeline.Add(ApplicationTimelineEntry.Create(Id, decision, reason));
+        _timeline.Add(ApplicationTimelineEntry.Create(Id, decision, string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()));
         return Result.Success();
     }
 }
