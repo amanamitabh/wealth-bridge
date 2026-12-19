@@ -31,6 +31,7 @@ internal static class KycEndpoints
         documents.MapGet("", GetCustomerDocuments);
         documents.MapPost("/{documentId:guid}/confirm", ConfirmUpload);
         documents.MapGet("/{documentId:guid}/download", DownloadDocument);
+        documents.MapDelete("/{documentId:guid}", CancelUpload);
 
         var reviewer = app.MapGroup("/api/reviewer/kyc/documents").RequireAuthorization("Reviewer");
         reviewer.MapGet("", GetReviewerQueue);
@@ -121,7 +122,9 @@ internal static class KycEndpoints
 
         var documents = await db.Documents
             .AsNoTracking()
-            .Where(x => x.ApplicationId == applicationId && x.CustomerUserId == currentUser.UserId)
+            .Where(x => x.ApplicationId == applicationId
+                && x.CustomerUserId == currentUser.UserId
+                && x.Status != KycDocumentStatus.Pending)
             .OrderByDescending(x => x.CreatedAtUtc)
             .Select(x => new
             {
@@ -475,6 +478,28 @@ internal static class KycEndpoints
         await transaction.CommitAsync(cancellationToken);
 
         return Results.Ok(new { document.Id, document.Status, document.RejectionReason });
+    }
+
+    private static async Task<IResult> CancelUpload(
+        Guid applicationId,
+        Guid documentId,
+        ICurrentUser currentUser,
+        KycDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var document = await db.Documents
+            .SingleOrDefaultAsync(x => x.Id == documentId
+                && x.ApplicationId == applicationId
+                && x.CustomerUserId == currentUser.UserId
+                && x.Status == KycDocumentStatus.Pending,
+                cancellationToken);
+
+        if (document is null)
+            return Results.NotFound();
+
+        db.Documents.Remove(document);
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.NoContent();
     }
 
     private static string CorrelationId(HttpContext http)

@@ -6,6 +6,7 @@ import { useAuth } from './auth/AuthContext'
 import { LoginPage, RegisterPage } from './pages/AuthPage'
 import ApplicationsPage from './pages/ApplicationsPage'
 import DashboardPage from './pages/DashboardPage'
+import KycPage from './pages/KycPage'
 import LandingPage from './pages/LandingPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import './App.css'
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
           <Route path="/applications" element={<ProtectedRoute><ApplicationsPage /></ProtectedRoute>} />
+          <Route path="/kyc" element={<ProtectedRoute><KycPage /></ProtectedRoute>} />
           <Route path="*" element={<PlaceholderPage title="Page not found" description="This destination does not exist in the current WealthBridge workflow." />} />
         </Routes>
       </Box>
