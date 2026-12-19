@@ -20,10 +20,10 @@ WealthBridge is a secure banking platform for customer onboarding and product ap
 ## Development Status
 
 - Implemented: API host middleware, shared results/kernel types, PostgreSQL-backed ASP.NET Core Identity, registration, login, JWT access tokens, rotating refresh tokens, logout, `/api/me`, role seeding, Development migrations, Platform audit persistence, and `/health/ready`.
-- Implemented additionally: customer profile CRUD, product catalogue seeding, draft applications, application submission, eligibility checks, application timelines, and create/submission audit events.
+- Implemented additionally: customer profile CRUD, product catalogue seeding, draft applications, application submission, eligibility checks, application timelines, transactional create/submission audit plus outbox records, and an SES-backed in-process outbox worker.
 - Intentionally excluded: MFA and email verification. Staff protection depends on strong credentials, lockout, and rate limiting.
-- Deferred: automated tests, architecture boundary tests, the frontend, Applications/KYC/Support behavior, AWS deployment, and full Compose app containers.
-- Known limitation: RDS migration history and end-to-end RDS auth/audit smoke tests remain to be confirmed. Docker PostgreSQL is stopped.
+- Deferred: automated tests, architecture boundary tests, the frontend, reviewer transitions, KYC/Support behavior, AWS deployment, and full Compose app containers.
+- Known limitation: RDS migration history and end-to-end RDS auth/audit smoke tests remain to be confirmed. Docker PostgreSQL is stopped. SES sender addresses and AWS credentials must be configured; SES identities must also be verified in the target region.
 
 ## Local Infrastructure
 
@@ -44,7 +44,11 @@ cd backend/src/Onboarding.Api
 dotnet user-secrets set "ConnectionStrings:Onboarding" "Host=wealthbridge-postgres.ci324ssconpb.us-east-1.rds.amazonaws.com;Port=5432;Database=wealth_onboarding;Username=wealth_app;Password=<rds-app-password>;SSL Mode=Require"
 dotnet user-secrets set "Jwt:SigningKey" "<long-development-signing-key>"
 dotnet user-secrets set "Seed:DemoPassword" "<strong-development-password>"
+dotnet user-secrets set "Notifications:FromAddress" "<verified-ses-sender@example.com>"
+dotnet user-secrets set "Notifications:ToAddress" "<verified-ses-recipient@example.com>"
 ```
+
+SES uses the standard AWS credential chain. For local AWS credentials, use the AWS CLI profile or environment variables; never commit credentials.
 
 Start the API:
 

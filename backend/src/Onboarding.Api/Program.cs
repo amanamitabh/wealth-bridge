@@ -40,6 +40,7 @@ try
 
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+    builder.Services.AddScoped(_ => new NpgsqlConnection(builder.Configuration.GetConnectionString("Onboarding")));
 
     builder.Services.AddProblemDetails(options =>
         options.CustomizeProblemDetails = ctx =>

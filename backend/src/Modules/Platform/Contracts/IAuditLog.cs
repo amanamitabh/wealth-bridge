@@ -9,5 +9,6 @@ public sealed record AuditEvent(
 
 public interface IAuditLog
 {
+    void Append(AuditEvent auditEvent);
     Task WriteAsync(AuditEvent auditEvent, CancellationToken cancellationToken = default);
 }

@@ -15,9 +15,12 @@ public static class PlatformModule
         var connectionString = configuration.GetConnectionString("Onboarding")
             ?? throw new InvalidOperationException("The Onboarding connection string is not configured.");
 
-        services.AddDbContext<PlatformDbContext>(options =>
-            options.UseNpgsql(connectionString));
+        services.AddDbContext<PlatformDbContext>((serviceProvider, options) =>
+            options.UseNpgsql(serviceProvider.GetRequiredService<Npgsql.NpgsqlConnection>()));
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IOutboxStore, OutboxStore>();
+        services.AddScoped<IOutboxNotificationSender, SesNotificationSender>();
+        services.AddHostedService<OutboxWorker>();
 
         return services;
     }

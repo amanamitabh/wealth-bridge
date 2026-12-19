@@ -6,7 +6,18 @@ namespace Onboarding.Platform.Infrastructure;
 
 internal sealed class AuditLog(PlatformDbContext db) : IAuditLog
 {
+    public void Append(AuditEvent auditEvent)
+    {
+        db.AuditEntries.Add(CreateEntry(auditEvent));
+    }
+
     public async Task WriteAsync(AuditEvent auditEvent, CancellationToken cancellationToken = default)
+    {
+        Append(auditEvent);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static AuditEntry CreateEntry(AuditEvent auditEvent)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(auditEvent.EventType);
         ArgumentException.ThrowIfNullOrWhiteSpace(auditEvent.Outcome);
@@ -15,15 +26,12 @@ internal sealed class AuditLog(PlatformDbContext db) : IAuditLog
             ? null
             : JsonSerializer.Serialize(auditEvent.Metadata);
 
-        var entry = AuditEntry.Create(
+        return AuditEntry.Create(
             DateTimeOffset.UtcNow,
             auditEvent.EventType,
             auditEvent.Outcome,
             auditEvent.ActorUserId,
             auditEvent.CorrelationId,
             metadataJson);
-
-        await db.AuditEntries.AddAsync(entry, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
     }
 }

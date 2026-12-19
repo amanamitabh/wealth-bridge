@@ -21,8 +21,8 @@ public static class IdentityModule
         var connectionString = configuration.GetConnectionString("Onboarding")
             ?? throw new InvalidOperationException("The Onboarding connection string is not configured.");
 
-        services.AddDbContext<IdentityDbContext>(options =>
-            options.UseNpgsql(connectionString));
+        services.AddDbContext<IdentityDbContext>((serviceProvider, options) =>
+            options.UseNpgsql(serviceProvider.GetRequiredService<Npgsql.NpgsqlConnection>()));
 
         services.AddIdentity<IdentityUser<Guid>, IdentityRole<Guid>>(options =>
             {

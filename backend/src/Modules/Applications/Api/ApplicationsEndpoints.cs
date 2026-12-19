@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Onboarding.Applications.Domain;
 using Onboarding.Applications.Infrastructure;
 using Onboarding.Platform.Contracts;
+using Onboarding.Platform.Infrastructure;
 using Onboarding.Shared.Security;
 
 namespace Onboarding.Applications.Api;
@@ -87,6 +89,8 @@ internal static class ApplicationsEndpoints
         ICurrentUser currentUser,
         ApplicationsDbContext db,
         IAuditLog audit,
+        IOutboxStore outbox,
+        PlatformDbContext platformDb,
         HttpContext http,
         CancellationToken cancellationToken)
     {
@@ -96,14 +100,16 @@ internal static class ApplicationsEndpoints
         if (product is null)
             return Results.NotFound();
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await platformDb.Database.UseTransactionAsync(transaction.GetDbTransaction(), cancellationToken);
+
         var application = CustomerApplication.Create(
             currentUser.UserId,
             product.Id,
             request.FormData.ValueKind == JsonValueKind.Undefined ? "{}" : request.FormData.GetRawText());
 
         await db.Applications.AddAsync(application, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-        await audit.WriteAsync(new AuditEvent(
+        audit.Append(new AuditEvent(
             "applications.application.created",
             "success",
             currentUser.UserId,
@@ -112,7 +118,21 @@ internal static class ApplicationsEndpoints
             {
                 ["applicationId"] = application.Id.ToString(),
                 ["productId"] = application.ProductId.ToString()
-            }), cancellationToken);
+            }));
+        outbox.Enqueue(new OutboxEvent(
+            "application.created",
+            currentUser.UserId,
+            CorrelationId(http),
+            new Dictionary<string, string>
+            {
+                ["applicationId"] = application.Id.ToString(),
+                ["productId"] = application.ProductId.ToString()
+            }));
+
+        await db.SaveChangesAsync(cancellationToken);
+        await platformDb.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
         return Results.Created($"/api/applications/{application.Id}", new { application.Id, application.Status });
     }
 
@@ -143,11 +163,14 @@ internal static class ApplicationsEndpoints
         [FromBody] SubmitApplicationRequest request,
         ICurrentUser currentUser,
         ApplicationsDbContext db,
+        PlatformDbContext platformDb,
         IAuditLog audit,
+        IOutboxStore outbox,
         HttpContext http,
         CancellationToken cancellationToken)
     {
         var application = await db.Applications
+            .Include(x => x.Timeline)
             .SingleOrDefaultAsync(x => x.Id == id && x.CustomerUserId == currentUser.UserId, cancellationToken);
         if (application is null)
             return Results.NotFound();
@@ -165,11 +188,13 @@ internal static class ApplicationsEndpoints
                 Detail = $"Annual income must be at least {product.MinimumIncome:N2}."
             });
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await platformDb.Database.UseTransactionAsync(transaction.GetDbTransaction(), cancellationToken);
+
         var result = application.Submit(request.AnnualIncome);
         if (result.IsFailure)
             return Results.Conflict(new ProblemDetails { Status = 409, Title = result.Error.Code, Detail = result.Error.Message });
 
-        await db.Database.BeginTransactionAsync(cancellationToken);
         var updated = await db.Applications
             .Where(x => x.Id == application.Id && x.CustomerUserId == currentUser.UserId)
             .ExecuteUpdateAsync(s => s
@@ -183,14 +208,27 @@ internal static class ApplicationsEndpoints
         await db.TimelineEntries.AddAsync(
             ApplicationTimelineEntry.Create(application.Id, ApplicationStatus.Submitted),
             cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-        await db.Database.CommitTransactionAsync(cancellationToken);
-        await audit.WriteAsync(new AuditEvent(
+
+        audit.Append(new AuditEvent(
             "applications.application.submitted",
             "success",
             currentUser.UserId,
             CorrelationId(http),
-            new Dictionary<string, string> { ["applicationId"] = application.Id.ToString() }), cancellationToken);
+            new Dictionary<string, string> { ["applicationId"] = application.Id.ToString() }));
+        outbox.Enqueue(new OutboxEvent(
+            "application.submitted",
+            currentUser.UserId,
+            CorrelationId(http),
+            new Dictionary<string, string>
+            {
+                ["applicationId"] = application.Id.ToString(),
+                ["status"] = ApplicationStatus.Submitted.ToString()
+            }));
+
+        await db.SaveChangesAsync(cancellationToken);
+        await platformDb.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
         return Results.Ok(new { application.Id, application.Status });
     }
 

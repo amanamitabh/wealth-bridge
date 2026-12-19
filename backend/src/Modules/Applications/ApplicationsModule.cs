@@ -15,7 +15,8 @@ public static class ApplicationsModule
         var connectionString = configuration.GetConnectionString("Onboarding")
             ?? throw new InvalidOperationException("The Onboarding connection string is not configured.");
 
-        services.AddDbContext<ApplicationsDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<ApplicationsDbContext>((serviceProvider, options) =>
+            options.UseNpgsql(serviceProvider.GetRequiredService<Npgsql.NpgsqlConnection>()));
         return services;
     }
 
