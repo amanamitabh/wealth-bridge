@@ -35,7 +35,7 @@ internal sealed class SesNotificationSender : IOutboxNotificationSender
         var recipient = notification.Payload is not null
             && notification.Payload.TryGetValue("recipientEmail", out var resolvedRecipient)
             && !string.IsNullOrWhiteSpace(resolvedRecipient)
-                ? resolvedRecipient
+                ? resolvedRecipient.Trim().ToLowerInvariant()
                 : _toAddress;
 
         var request = new SendEmailRequest
