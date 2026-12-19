@@ -1,122 +1,70 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { AccountBalanceRounded, MenuRounded } from '@mui/icons-material'
+import { AppBar, Box, Button, Container, IconButton, Toolbar, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { Link as RouterLink, Route, Routes } from 'react-router-dom'
+import LandingPage from './pages/LandingPage'
+import PlaceholderPage from './pages/PlaceholderPage'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
-
+function Brand() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: 'inherit', textDecoration: 'none' }}>
+      <Box sx={{ width: 38, height: 38, borderRadius: 2.5, display: 'grid', placeItems: 'center', background: 'primary.main', color: 'white' }}>
+        <AccountBalanceRounded fontSize="small" />
+      </Box>
+      <Typography sx={{ fontWeight: 900, letterSpacing: '-0.02em', fontSize: '1.12rem' }}>
+        WealthBridge
+      </Typography>
+    </Box>
   )
 }
 
-export default App
+function Header() {
+  const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
+
+  return (
+    <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: '1px solid #ECECE8', backgroundColor: 'rgba(255,255,255,.96)', backdropFilter: 'blur(12px)' }}>
+      <Toolbar disableGutters>
+        <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 72 }}>
+          <Brand />
+          {isMobile ? (
+            <IconButton aria-label="Open navigation"><MenuRounded /></IconButton>
+          ) : (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Button component={RouterLink} to="/login" color="secondary">Sign in</Button>
+              <Button component={RouterLink} to="/register" variant="contained">Open account</Button>
+            </Box>
+          )}
+        </Container>
+      </Toolbar>
+    </AppBar>
+  )
+}
+
+function Footer() {
+  return (
+    <Box component="footer" sx={{ borderTop: '1px solid #ECECE8', background: 'white', py: 4 }}>
+      <Container maxWidth="lg" sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 2 }}>
+        <Brand />
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.9rem' }}>Secure wealth onboarding portal</Typography>
+      </Container>
+    </Box>
+  )
+}
+
+export default function App() {
+  return (
+    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Header />
+      <Box component="main" sx={{ flex: 1 }}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<PlaceholderPage title="Welcome back" description="Customer and staff sign-in will be connected to the secure Identity API in the next phase." />} />
+          <Route path="/register" element={<PlaceholderPage title="Create your account" description="The registration and profile workflow is next in the implementation plan." />} />
+          <Route path="*" element={<PlaceholderPage title="Page not found" description="This destination does not exist in the current WealthBridge workflow." />} />
+        </Routes>
+      </Box>
+      <Footer />
+    </Box>
+  )
+}
