@@ -17,9 +17,9 @@ public sealed class SupportAgentOptions
     public string ApiKey { get; set; } = string.Empty;
 
     /// <summary>Per-attempt timeout. The agent's own model timeout is 10 s by default.</summary>
-    public int AttemptTimeoutSeconds { get; set; } = 15;
+    public int AttemptTimeoutSeconds { get; set; } = 30;
 
-    public int TotalTimeoutSeconds { get; set; } = 35;
+    public int TotalTimeoutSeconds { get; set; } = 40;
 
     public bool IsConfigured => Uri.TryCreate(BaseUrl, UriKind.Absolute, out _) && ApiKey.Length >= 32;
 }

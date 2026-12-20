@@ -5,6 +5,7 @@ using Onboarding.Identity.Infrastructure;
 using Onboarding.Platform;
 using Onboarding.Platform.Infrastructure;
 using Onboarding.Shared.Security;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Serilog;
@@ -103,6 +104,13 @@ try
 
         var supportDb = scope.ServiceProvider.GetRequiredService<SupportDbContext>();
         await supportDb.Database.MigrateAsync();
+
+        // Sample tickets for the demo customer (only when the demo users exist, i.e. Seed:DemoPassword is set).
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<Guid>>>();
+        var demoCustomer = await users.FindByEmailAsync("customer@demo.local");
+        var demoAgent = await users.FindByEmailAsync("agent@demo.local");
+        if (demoCustomer is not null && demoAgent is not null)
+            await app.Services.SeedSupportAsync(demoCustomer.Id, demoAgent.Id);
     }
 
     app.UseRateLimiter();

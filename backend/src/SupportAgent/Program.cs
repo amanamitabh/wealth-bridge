@@ -53,12 +53,18 @@ try
     builder.Services.AddSingleton<PromptBuilder>();
     builder.Services.AddSingleton<AnalysisValidator>();
     builder.Services.AddSingleton<MockLlmClient>();
+    builder.Services.AddOptions<BedrockOptions>()
+        .Bind(builder.Configuration.GetSection(BedrockOptions.Section))
+        .Validate(o => !string.IsNullOrWhiteSpace(o.Region) && !string.IsNullOrWhiteSpace(o.ModelId), "Llm:Bedrock:Region and Llm:Bedrock:ModelId are required.")
+        .Validate(o => o.MaxTokens is >= 256 and <= 10000, "Llm:Bedrock:MaxTokens must be between 256 and 10000.")
+        .Validate(o => o.Temperature is >= 0 and <= 1, "Llm:Bedrock:Temperature must be between 0 and 1.")
+        .ValidateOnStart();
+    builder.Services.AddSingleton<BedrockLlmClient>();
     builder.Services.AddSingleton<ILlmClient>(sp =>
         sp.GetRequiredService<IOptions<LlmOptions>>().Value.Provider switch
         {
             "Mock" => sp.GetRequiredService<MockLlmClient>(),
-            // BedrockLlmClient arrives in Phase 5; fail fast rather than silently using the mock.
-            _ => throw new InvalidOperationException("The Bedrock provider is not implemented yet. Use Llm:Provider = Mock.")
+            _ => sp.GetRequiredService<BedrockLlmClient>(),
         });
     builder.Services.AddSingleton<AnalysisService>();
     builder.Services.AddSingleton<ServiceKeyFilter>();
