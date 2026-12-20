@@ -1,41 +1,115 @@
-var builder = WebApplication.CreateBuilder(args);
+using Microsoft.Extensions.Options;
+using Serilog;
+using Serilog.Context;
+using Serilog.Events;
+using Serilog.Formatting.Compact;
+using SupportAgent.Analysis;
+using SupportAgent.Endpoints;
+using SupportAgent.Llm;
+using SupportAgent.Models;
+using SupportAgent.Prompts;
+using SupportAgent.Redaction;
+using SupportAgent.Security;
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
 
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+try
 {
-    app.MapOpenApi();
+    var builder = WebApplication.CreateBuilder(args);
+
+    builder.WebHost.ConfigureKestrel(o =>
+    {
+        o.AddServerHeader = false;
+        o.Limits.MaxRequestBodySize = AnalyzeLimits.MaxRequestBytes;
+    });
+
+    builder.Host.UseSerilog((ctx, services, cfg) =>
+    {
+        cfg.MinimumLevel.Information()
+           .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+           .ReadFrom.Configuration(ctx.Configuration)
+           .ReadFrom.Services(services)
+           .Enrich.FromLogContext();
+
+        if (ctx.HostingEnvironment.IsDevelopment())
+            cfg.WriteTo.Console();
+        else
+            cfg.WriteTo.Console(new CompactJsonFormatter());
+    });
+
+    builder.Services.AddOptions<ServiceAuthOptions>()
+        .Bind(builder.Configuration.GetSection(ServiceAuthOptions.Section))
+        .Validate(o => o.ApiKey.Length >= ServiceAuthOptions.MinimumKeyLength,
+            $"ServiceAuth:ApiKey must be configured with at least {ServiceAuthOptions.MinimumKeyLength} characters.")
+        .ValidateOnStart();
+    builder.Services.AddOptions<LlmOptions>()
+        .Bind(builder.Configuration.GetSection(LlmOptions.Section))
+        .Validate(o => o.Provider is "Mock" or "Bedrock", "Llm:Provider must be Mock or Bedrock.")
+        .ValidateOnStart();
+
+    builder.Services.AddSingleton<PiiRedactor>();
+    builder.Services.AddSingleton<PromptBuilder>();
+    builder.Services.AddSingleton<AnalysisValidator>();
+    builder.Services.AddSingleton<MockLlmClient>();
+    builder.Services.AddSingleton<ILlmClient>(sp =>
+        sp.GetRequiredService<IOptions<LlmOptions>>().Value.Provider switch
+        {
+            "Mock" => sp.GetRequiredService<MockLlmClient>(),
+            // BedrockLlmClient arrives in Phase 5; fail fast rather than silently using the mock.
+            _ => throw new InvalidOperationException("The Bedrock provider is not implemented yet. Use Llm:Provider = Mock.")
+        });
+    builder.Services.AddSingleton<AnalysisService>();
+    builder.Services.AddSingleton<ServiceKeyFilter>();
+
+    builder.Services.AddProblemDetails();
+    builder.Services.AddHealthChecks();
+    builder.Services.AddOpenApi();
+
+    var app = builder.Build();
+
+    // Resolve once at startup so a misconfigured provider fails immediately, not on the first request.
+    _ = app.Services.GetRequiredService<ILlmClient>();
+
+    // Correlation ID from the Onboarding API, so one request can be traced across both services.
+    app.Use(async (context, next) =>
+    {
+        var header = context.Request.Headers["X-Correlation-Id"].ToString();
+        var correlationId = header.Length is > 0 and <= 64 && header.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
+            ? header
+            : context.TraceIdentifier;
+        context.Response.Headers["X-Correlation-Id"] = correlationId;
+        using (LogContext.PushProperty("CorrelationId", correlationId))
+            await next();
+    });
+    app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>
+        ex != null || ctx.Response.StatusCode >= 500 ? LogEventLevel.Error
+        : ctx.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Debug
+        : LogEventLevel.Information);
+    app.UseExceptionHandler();
+    app.UseStatusCodePages();
+    app.Use(async (context, next) =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.CacheControl = "no-store";
+        await next();
+    });
+
+    if (app.Environment.IsDevelopment())
+        app.MapOpenApi();
+
+    app.MapHealthChecks("/health/live");
+    app.MapHealthChecks("/health/ready");
+    app.MapAnalyzeEndpoints();
+
+    app.Run();
 }
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
+catch (Exception ex) when (ex is not HostAbortedException)
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
+    Log.Fatal(ex, "SupportAgent terminated unexpectedly");
+}
+finally
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
-app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    Log.CloseAndFlush();
 }

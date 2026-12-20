@@ -1,6 +1,18 @@
-@SupportAgent_HostAddress = http://localhost:5140
+# Set the key first: dotnet user-secrets set "ServiceAuth:ApiKey" "<32+ char secret>" --project src/SupportAgent
+@host = http://localhost:5310
+@key = replace-with-your-local-service-key
 
-GET {{SupportAgent_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{host}}/analyze
+Content-Type: application/json
+X-Service-Key: {{key}}
+
+{
+  "subject": "Still waiting on my application",
+  "applicationStatus": "InfoRequired",
+  "messages": [
+    { "role": "Customer", "text": "I uploaded my passport last week and still nothing. Email me at jane@example.com", "createdAtUtc": "2026-12-18T10:00:00Z" }
+  ]
+}
 
 ###
+GET {{host}}/health/live
