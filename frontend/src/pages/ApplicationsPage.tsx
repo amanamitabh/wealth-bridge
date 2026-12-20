@@ -96,8 +96,11 @@ function StatusOutcome({ detail }: { detail: ApplicationDetail }) {
   switch (status) {
     case 'Submitted':
       return (
-        <Alert severity="info" sx={{ mb: 3 }} action={<Button component={RouterLink} to={`/kyc?application=${detail.id}`} size="small" variant="outlined">Upload documents</Button>}>
+        <Alert severity="info" sx={{ mb: 3 }}>
           Next, upload your photo ID and proof of address so we can check who you are.
+          <Box sx={{ mt: 1.25 }}>
+            <Button component={RouterLink} to={`/kyc?application=${detail.id}`} size="small" variant="contained">Upload documents</Button>
+          </Box>
         </Alert>
       )
     case 'KycPending':
@@ -109,7 +112,7 @@ function StatusOutcome({ detail }: { detail: ApplicationDetail }) {
         <Alert severity="info" sx={{ mb: 3 }}>
           <AlertTitle>We need something else from you</AlertTitle>
           {reason ?? 'Our review team needs more information before they can continue.'}
-          <Box sx={{ mt: 1.5 }}>
+          <Box sx={{ mt: 1.25 }}>
             <Button component={RouterLink} to={`/kyc?application=${detail.id}`} variant="contained" size="small">Upload documents</Button>
           </Box>
         </Alert>
@@ -337,13 +340,13 @@ export default function ApplicationsPage() {
                       <TextField name="purpose" label="What is this account for?" defaultValue={formValues.purpose ?? ''} multiline minRows={2} />
                       <TextField name="targetAmount" label="How much do you plan to invest?" type="number" defaultValue={formValues.targetAmount ?? ''} />
                     </Stack>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 2 }}>
+                    <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 2.5, flexWrap: 'wrap' }}>
                       <Button variant="contained" onClick={() => setSubmitOpen(true)} disabled={saving}>Send for review</Button>
                       <Button type="submit" variant="outlined" disabled={saving}>Save draft</Button>
                     </Stack>
                   </Box>
                 ) : (
-                  <Box component="dl" sx={{ m: 0, mb: 4, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '200px 1fr' }, rowGap: 1, columnGap: 3 }}>
+                  <Box component="dl" sx={{ m: 0, mb: 4, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '150px 1fr' }, rowGap: 1, columnGap: 2 }}>
                     <Typography component="dt" color="text.secondary">What it's for</Typography>
                     <Typography component="dd" sx={{ m: 0 }}>{formValues.purpose || 'Not given'}</Typography>
                     <Typography component="dt" color="text.secondary">Planned investment</Typography>
@@ -385,7 +388,7 @@ export default function ApplicationsPage() {
               <TextField name="targetAmount" label="How much do you plan to invest?" type="number" />
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 3 }}>
+          <DialogActions>
             <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
             <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Saving…' : 'Save draft'}</Button>
           </DialogActions>
@@ -401,7 +404,7 @@ export default function ApplicationsPage() {
             </Typography>
             <TextField name="annualIncome" label="Annual income before tax" type="number" required fullWidth autoFocus slotProps={{ htmlInput: { min: 0, step: 1000 } }} />
           </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 3 }}>
+          <DialogActions>
             <Button onClick={() => setSubmitOpen(false)} disabled={saving}>Cancel</Button>
             <Button type="submit" variant="contained" disabled={saving}>{saving ? 'Sending…' : 'Send for review'}</Button>
           </DialogActions>

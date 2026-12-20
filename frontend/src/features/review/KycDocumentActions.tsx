@@ -134,7 +134,7 @@ export default function KycDocumentActions({ document, applicationStatus, onMess
             helperText={reasonError || `${reason.trim().length}/500`}
           />
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
+        <DialogActions>
           <Button onClick={() => setRejectOpen(false)} disabled={reject.isPending}>Cancel</Button>
           <Button color="error" variant="contained" onClick={submitReject} disabled={reject.isPending}>
             {reject.isPending ? 'Rejecting…' : 'Reject document'}

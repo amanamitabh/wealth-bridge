@@ -80,7 +80,7 @@ export default function LandingPage() {
             <Typography sx={{ color: 'text.secondary', fontSize: { xs: '1.05rem', md: '1.15rem' }, lineHeight: 1.6, maxWidth: '46ch', mt: 3 }}>
               Choose a product, upload your ID, and follow every step of our review. If we need anything else, we'll tell you exactly what and why.
             </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 4 }}>
+            <Stack direction="row" spacing={1.5} useFlexGap sx={{ mt: 4, flexWrap: 'wrap' }}>
               <Button component={RouterLink} to="/register" variant="contained" size="large">Start your application</Button>
               <Button component={RouterLink} to="/login" variant="outlined" size="large">I already have an account</Button>
             </Stack>

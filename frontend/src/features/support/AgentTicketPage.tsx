@@ -177,11 +177,11 @@ function AgentTicketWorkspace({ id }: { id: string }) {
                   error={replyLength > MESSAGE_MAX}
                   helperText={replyLength > MESSAGE_MAX ? `Too long by ${(replyLength - MESSAGE_MAX).toLocaleString()} characters.` : reply.includes('[') ? 'Fill in anything in [SQUARE BRACKETS] before you send.' : ' '}
                 />
-                <Box sx={{ display: 'flex', gap: 1, mt: 1.5, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  {reply && <Button onClick={() => setReply('')}>Clear</Button>}
                   <Button variant="contained" disabled={!replyLength || replyLength > MESSAGE_MAX || send.isPending} onClick={() => send.mutate()}>
                     {send.isPending ? 'Sending…' : 'Send reply'}
                   </Button>
-                  {reply && <Button onClick={() => setReply('')}>Clear</Button>}
                 </Box>
               </>
             )}
@@ -230,7 +230,7 @@ function AgentTicketWorkspace({ id }: { id: string }) {
             helperText={`${escalationReason.trim().length}/${ESCALATION_REASON_MAX}`}
           />
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
+        <DialogActions>
           <Button onClick={() => setEscalateOpen(false)} disabled={escalate.isPending}>Cancel</Button>
           <Button color="error" variant="contained" disabled={escalate.isPending || escalationReason.trim().length > ESCALATION_REASON_MAX} onClick={() => escalate.mutate()}>
             {escalate.isPending ? 'Escalating…' : 'Escalate'}
@@ -243,7 +243,7 @@ function AgentTicketWorkspace({ id }: { id: string }) {
         <DialogContent>
           <Typography color="text.secondary">We'll email the customer to say it's resolved. If they reply, the ticket reopens.</Typography>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
+        <DialogActions>
           <Button onClick={() => setResolveOpen(false)} disabled={resolve.isPending}>Cancel</Button>
           <Button variant="contained" disabled={resolve.isPending} onClick={() => resolve.mutate()}>
             {resolve.isPending ? 'Resolving…' : 'Mark as resolved'}

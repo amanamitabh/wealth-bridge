@@ -74,7 +74,7 @@ export default function DecisionDialog({ open, submitting, error, warnings, onCl
             )}
           />
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
+        <DialogActions>
           <Button onClick={onClose} disabled={submitting}>Cancel</Button>
           <Button type="submit" variant="contained" color={decision === 'Rejected' ? 'error' : 'primary'} disabled={submitting}>
             {submitting ? 'Saving…' : decision === 'Approved' ? 'Approve' : decision === 'Rejected' ? 'Reject' : 'Send request'}

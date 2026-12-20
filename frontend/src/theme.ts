@@ -53,19 +53,20 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           borderRadius: 7,
-          paddingInline: 14,
-          minHeight: 36,
-          fontSize: '0.875rem',
+          paddingInline: 12,
+          paddingBlock: 5,
+          minHeight: 32,
+          fontSize: '0.85rem',
           lineHeight: 1.2,
           letterSpacing: '-0.005em',
           transition: 'background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 80ms ease',
           '&:active:not(.Mui-disabled)': { transform: 'translateY(0.5px)' },
           '&.Mui-focusVisible': { outline: `2px solid ${blazeOrange}`, outlineOffset: 2 },
         },
-        startIcon: { marginRight: 6, marginLeft: -2, '& > *:nth-of-type(1)': { fontSize: 18 } },
-        endIcon: { marginLeft: 6, marginRight: -2, '& > *:nth-of-type(1)': { fontSize: 18 } },
-        sizeLarge: { minHeight: 44, paddingInline: 20, fontSize: '0.95rem', borderRadius: 9 },
-        sizeSmall: { minHeight: 30, paddingInline: 10, fontSize: '0.82rem', borderRadius: 6 },
+        startIcon: { marginRight: 5, marginLeft: -2, '& > *:nth-of-type(1)': { fontSize: 16 } },
+        endIcon: { marginLeft: 5, marginRight: -2, '& > *:nth-of-type(1)': { fontSize: 16 } },
+        sizeLarge: { minHeight: 40, paddingInline: 18, fontSize: '0.92rem', borderRadius: 8 },
+        sizeSmall: { minHeight: 28, paddingInline: 9, paddingBlock: 3, fontSize: '0.8rem', borderRadius: 6 },
         // Filled buttons: a faint top highlight and a hairline shadow give them an edge instead of a flat block.
         contained: {
           boxShadow: `inset 0 1px 0 ${alpha('#FFFFFF', 0.18)}, 0 1px 1px ${alpha(mineShaft, 0.12)}`,
@@ -79,7 +80,7 @@ export const theme = createTheme({
           boxShadow: `0 1px 1px ${alpha(mineShaft, 0.05)}`,
           '&:hover': { borderColor: '#BDBCB5', backgroundColor: '#FBFBFA' },
         },
-        text: { color: mineShaft, paddingInline: 10, '&:hover': { backgroundColor: alpha(mineShaft, 0.05) } },
+        text: { color: mineShaft, paddingInline: 8, '&:hover': { backgroundColor: alpha(mineShaft, 0.05) } },
       },
       // Orange is kept for filled primary actions; text and outlined buttons stay ink so each screen has one loud control.
       variants: [
@@ -136,9 +137,15 @@ export const theme = createTheme({
       defaultProps: { variant: 'outlined' },
       styleOverrides: {
         root: { borderRadius: 8, alignItems: 'flex-start', backgroundColor: '#FFFFFF' },
-        message: { paddingTop: 9 },
+        message: { paddingTop: 9, flex: 1 },
         icon: { paddingTop: 9 },
+        // Actions sit inside the message (see AlertActions), never in the cramped right-hand slot.
+        action: { paddingTop: 4, marginRight: 0, alignItems: 'flex-start' },
       },
+    },
+    MuiDialogActions: {
+      // One rhythm for every dialog: primary action last, on the right, with the same breathing room.
+      styleOverrides: { root: { padding: '8px 24px 20px', gap: 8, '& > :not(style) ~ :not(style)': { marginLeft: 0 } } },
     },
     MuiTableCell: {
       styleOverrides: {

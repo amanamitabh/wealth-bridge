@@ -19,12 +19,12 @@ export default function PageHeader({ title, description, actions, back }: Props)
           {back.label}
         </Button>
       )}
-      <Box sx={{ display: 'flex', alignItems: { xs: 'flex-start', sm: 'flex-end' }, justifyContent: 'space-between', gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography component="h1" variant="h1" sx={{ wordBreak: 'break-word' }}>{title}</Typography>
           {description && <Typography component="div" sx={{ color: 'text.secondary', mt: 0.75, maxWidth: '62ch' }}>{description}</Typography>}
         </Box>
-        {actions && <Box sx={{ display: 'flex', gap: 1, flexShrink: 0, flexWrap: 'wrap' }}>{actions}</Box>}
+        {actions && <Box sx={{ display: 'flex', gap: 1, flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', pt: { sm: 0.5 } }}>{actions}</Box>}
       </Box>
     </Box>
   )

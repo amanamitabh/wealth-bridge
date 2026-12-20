@@ -146,9 +146,11 @@ export default function CustomerSupportPage() {
                     error={replyTooLong}
                     helperText={replyTooLong ? `Keep it under ${MESSAGE_MAX.toLocaleString()} characters.` : ' '}
                   />
-                  <Button type="submit" sx={{ mt: 0.5 }} variant="contained" disabled={!reply.trim() || replyTooLong || sendReply.isPending}>
-                    {sendReply.isPending ? 'Sending…' : 'Send reply'}
-                  </Button>
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button type="submit" variant="contained" disabled={!reply.trim() || replyTooLong || sendReply.isPending}>
+                      {sendReply.isPending ? 'Sending…' : 'Send reply'}
+                    </Button>
+                  </Box>
                 </Box>
               </>
             )}
@@ -180,7 +182,7 @@ export default function CustomerSupportPage() {
               )} />
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 3 }}>
+          <DialogActions>
             <Button onClick={() => setCreateOpen(false)} disabled={create.isPending}>Cancel</Button>
             <Button type="submit" variant="contained" disabled={create.isPending}>{create.isPending ? 'Sending…' : 'Send question'}</Button>
           </DialogActions>
