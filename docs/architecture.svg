@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="700" viewBox="0 0 1600 700" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#FF5A1F"/>
+    </marker>
+    <marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#252525"/>
+    </marker>
+    <style>
+      .grp{font-size:21px;font-weight:700;fill:#252525}
+      .grpw{font-size:21px;font-weight:700;fill:#F7F7F5}
+      .grpsub{font-size:14px;fill:#6b6b6b}
+      .grpsubw{font-size:14px;fill:#cfcfcf}
+      .t{font-size:17px;font-weight:700;fill:#252525}
+      .s{font-size:14px;fill:#555}
+      .lbl{font-size:14px;font-weight:600;fill:#252525}
+      .card{fill:#ffffff;stroke:#d8d8d4;stroke-width:1.2}
+      .mod{fill:#ffffff;stroke:#252525;stroke-width:1.4}
+      .aws{fill:#ffffff;stroke:#252525;stroke-width:1.4}
+    </style>
+  </defs>
+
+  <rect width="1600" height="700" fill="#F7F7F5"/>
+
+  <!-- Browser -->
+  <rect x="30" y="30" width="300" height="380" rx="14" fill="#ffffff" stroke="#252525" stroke-width="1.6"/>
+  <text x="52" y="66" class="grp">React SPA</text>
+  <text x="52" y="88" class="grpsub">Browser · Vite, MUI, TanStack Query</text>
+  <rect x="50" y="110" width="260" height="76" rx="10" class="card"/>
+  <text x="68" y="142" class="t">Customer portal</text>
+  <text x="68" y="166" class="s">Applications, documents, support</text>
+  <rect x="50" y="200" width="260" height="76" rx="10" class="card"/>
+  <text x="68" y="232" class="t">Reviewer workspace</text>
+  <text x="68" y="256" class="s">Application and document review</text>
+  <rect x="50" y="290" width="260" height="96" rx="10" class="card"/>
+  <text x="68" y="322" class="t">Agent desk</text>
+  <text x="68" y="346" class="s">Support tickets with an</text>
+  <text x="68" y="366" class="s">AI support assistant</text>
+
+  <!-- API -->
+  <rect x="420" y="30" width="720" height="380" rx="14" fill="#252525"/>
+  <text x="442" y="66" class="grpw">Onboarding.Api</text>
+  <text x="442" y="88" class="grpsubw">ASP.NET Core modular monolith · one schema per module</text>
+
+  <rect x="440" y="110" width="216" height="120" rx="10" class="mod"/>
+  <text x="458" y="146" class="t">Identity</text>
+  <text x="458" y="172" class="s">JWT + rotating refresh</text>
+  <text x="458" y="192" class="s">tokens, roles, profiles</text>
+
+  <rect x="672" y="110" width="216" height="120" rx="10" class="mod"/>
+  <text x="690" y="146" class="t">Applications</text>
+  <text x="690" y="172" class="s">Products, lifecycle,</text>
+  <text x="690" y="192" class="s">reviewer decisions</text>
+
+  <rect x="904" y="110" width="216" height="120" rx="10" class="mod"/>
+  <text x="922" y="146" class="t">Support</text>
+  <text x="922" y="172" class="s">Tickets, agent queue,</text>
+  <text x="922" y="192" class="s">AI assist requests</text>
+
+  <rect x="440" y="246" width="332" height="140" rx="10" class="mod"/>
+  <text x="458" y="282" class="t">Kyc</text>
+  <text x="458" y="308" class="s">Document uploads, checks,</text>
+  <text x="458" y="328" class="s">verification</text>
+
+  <rect x="788" y="246" width="332" height="140" rx="10" class="mod"/>
+  <text x="806" y="282" class="t">Platform</text>
+  <text x="806" y="308" class="s">Audit log, transactional</text>
+  <text x="806" y="328" class="s">outbox for notifications</text>
+
+  <!-- SupportAgent -->
+  <rect x="1230" y="110" width="340" height="120" rx="14" fill="#ffffff" stroke="#252525" stroke-width="1.6"/>
+  <text x="1252" y="148" class="grp">SupportAgent</text>
+  <text x="1252" y="174" class="s">Separate service: PII redaction,</text>
+  <text x="1252" y="194" class="s">LLM client, rules-engine fallback</text>
+
+  <!-- AWS band -->
+  <rect x="30" y="480" width="1540" height="190" rx="14" fill="none" stroke="#FF5A1F" stroke-width="1.6" stroke-dasharray="10 6"/>
+  <rect x="48" y="658" width="60" height="26" rx="6" fill="#F7F7F5"/>
+  <text x="56" y="677" font-size="16px" font-weight="700" fill="#FF5A1F">AWS</text>
+
+  <rect x="50" y="520" width="280" height="110" rx="12" class="aws"/>
+  <text x="70" y="560" class="t">Amazon S3</text>
+  <text x="70" y="586" class="s">Private KYC document</text>
+  <text x="70" y="606" class="s">bucket, SSE-S3</text>
+
+  <rect x="440" y="520" width="460" height="110" rx="12" class="aws"/>
+  <text x="460" y="560" class="t">Amazon RDS · PostgreSQL</text>
+  <text x="460" y="586" class="s">wealth_onboarding</text>
+  <text x="460" y="606" class="s">identity · applications · kyc · support · platform</text>
+
+  <rect x="920" y="520" width="220" height="110" rx="12" class="aws"/>
+  <text x="940" y="560" class="t">Amazon SES</text>
+  <text x="940" y="586" class="s">Email notifications</text>
+
+  <rect x="1230" y="520" width="320" height="110" rx="12" class="aws"/>
+  <text x="1250" y="560" class="t">Amazon Bedrock</text>
+  <text x="1250" y="586" class="s">Nova Micro LLM</text>
+
+  <!-- Connectors -->
+  <line x1="330" y1="220" x2="416" y2="220" stroke="#FF5A1F" stroke-width="2.6" marker-end="url(#ah)"/>
+  <text x="373" y="206" text-anchor="middle" class="lbl">HTTPS</text>
+  <text x="373" y="244" text-anchor="middle" class="s">JWT</text>
+
+  <line x1="150" y1="414" x2="150" y2="516" stroke="#FF5A1F" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#ah)" marker-start="url(#ah)"/>
+  <text x="162" y="452" class="lbl">presigned</text>
+  <text x="162" y="470" class="lbl">PUT / GET</text>
+
+  <polyline points="520,390 520,446 290,446 290,516" fill="none" stroke="#252525" stroke-width="2.2" marker-end="url(#ahd)"/>
+  <text x="332" y="438" class="lbl">presign URLs</text>
+
+  <line x1="780" y1="410" x2="780" y2="516" stroke="#252525" stroke-width="2.2" marker-end="url(#ahd)"/>
+  <text x="792" y="458" class="lbl">SQL</text>
+
+  <line x1="1030" y1="390" x2="1030" y2="516" stroke="#252525" stroke-width="2.2" marker-end="url(#ahd)"/>
+  <text x="1042" y="458" class="lbl">outbox emails</text>
+
+  <line x1="1120" y1="170" x2="1226" y2="170" stroke="#FF5A1F" stroke-width="2.6" marker-end="url(#ah)"/>
+  <text x="1185" y="156" text-anchor="middle" class="lbl">/analyze</text>
+
+  <line x1="1400" y1="234" x2="1400" y2="516" stroke="#FF5A1F" stroke-width="2.6" marker-end="url(#ah)"/>
+  <text x="1412" y="380" class="lbl">Converse API</text>
+</svg>
