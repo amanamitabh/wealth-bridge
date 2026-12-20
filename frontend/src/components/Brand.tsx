@@ -1,22 +1,17 @@
-import { Box, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { Link as RouterLink } from 'react-router-dom'
 
-/** Wordmark: a bridge arc over a baseline, drawn rather than borrowed from an icon set. */
+/** The WB icon: W and a smaller B riding the orange arch. Served from public/brand. */
 export function BrandMark({ size = 26 }: { size?: number }) {
-  return (
-    <Box component="svg" viewBox="0 0 32 32" aria-hidden="true" sx={{ width: size, height: size, flexShrink: 0 }}>
-      <rect width="32" height="32" rx="8" fill="#252525" />
-      <path d="M7 21.5c2.6-6.4 15.4-6.4 18 0" fill="none" stroke="#FF5A1F" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M7 24.5h18" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
-    </Box>
-  )
+  return <Box component="img" src="/brand/wealthbridge-icon.svg" alt="" aria-hidden="true" sx={{ width: size, height: size, flexShrink: 0, display: 'block' }} />
 }
 
-export default function Brand({ to = '/' }: { to?: string }) {
+/** Wordmark: the letters of "Bridge" ride over an orange arch. Use the reversed artwork on dark backgrounds. */
+export default function Brand({ to = '/', height = 30, reversed = false }: { to?: string; height?: number; reversed?: boolean }) {
+  const src = reversed ? '/brand/wealthbridge-logo-reversed.svg' : '/brand/wealthbridge-logo.svg'
   return (
-    <Box component={RouterLink} to={to} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.1, color: 'text.primary', textDecoration: 'none', borderRadius: 1, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 3 } }}>
-      <BrandMark />
-      <Typography component="span" sx={{ fontWeight: 700, fontSize: '1.05rem', letterSpacing: '-0.02em' }}>WealthBridge</Typography>
+    <Box component={RouterLink} to={to} aria-label="WealthBridge home" sx={{ display: 'inline-flex', alignItems: 'center', borderRadius: 1, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 3 } }}>
+      <Box component="img" src={src} alt="WealthBridge" sx={{ height, width: 'auto', display: 'block' }} />
     </Box>
   )
 }
