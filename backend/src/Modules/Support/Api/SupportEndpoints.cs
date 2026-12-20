@@ -38,7 +38,14 @@ internal static class SupportEndpoints
         agent.MapPost("/{id:guid}/messages", PostAgentMessage);
         agent.MapPost("/{id:guid}/escalate", EscalateTicket);
         agent.MapPost("/{id:guid}/resolve", ResolveTicket);
+        // AI calls are expensive once a real model is used: per-user limit defined by the host ("ai" policy).
+        agent.MapPost("/{id:guid}/assist", AssistTicket).RequireRateLimiting(AiRateLimitPolicy);
     }
+
+    public const string AiRateLimitPolicy = "ai";
+
+    /// <summary>Only the most recent messages are sent to the assistant; enough context, less data shared.</summary>
+    private const int AssistMessageLimit = 20;
 
     // ───────────────────────────── Customer ─────────────────────────────
 
@@ -310,6 +317,107 @@ internal static class SupportEndpoints
             return conflict;
 
         return Results.Ok(new { ticket.Id, ticket.Status, ticket.ResolvedAtUtc });
+    }
+
+    /// <summary>
+    /// Runs the AI assistant for one ticket. Sends the SupportAgent service a minimal payload: subject, the last
+    /// <see cref="AssistMessageLimit"/> messages (role + text) and the linked application's status. No customer
+    /// IDs, emails or profile data. Results are returned to the agent and not stored. Every call is audited.
+    /// </summary>
+    private static async Task<IResult> AssistTicket(
+        Guid id,
+        ICurrentUser currentUser,
+        SupportDbContext db,
+        IApplicationDirectory applications,
+        SupportAgentClient agent,
+        IAuditLog audit,
+        HttpContext http,
+        CancellationToken cancellationToken)
+    {
+        var ticket = await db.Tickets
+            .AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(x => new { x.Id, x.Subject, x.ApplicationId, x.Status })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (ticket is null)
+            return Results.NotFound();
+
+        var recent = await db.Messages
+            .AsNoTracking()
+            .Where(m => m.TicketId == id)
+            .OrderByDescending(m => m.CreatedAtUtc)
+            .Take(AssistMessageLimit)
+            .Select(m => new { m.Id, m.AuthorRole, m.Body, m.CreatedAtUtc })
+            .ToListAsync(cancellationToken);
+        recent.Reverse(); // chronological order for the model
+
+        var applicationStatus = ticket.ApplicationId is { } applicationId
+            ? (await applications.FindAsync(applicationId, cancellationToken))?.Status
+            : null;
+
+        var request = new AgentAnalyzeRequest(
+            ticket.Subject,
+            recent.Select(m => new AgentMessage(m.AuthorRole.ToString(), m.Body, m.CreatedAtUtc)).ToList(),
+            applicationStatus);
+
+        var result = await agent.AnalyzeAsync(request, CorrelationId(http), cancellationToken);
+
+        var metadata = new Dictionary<string, string>
+        {
+            ["ticketId"] = ticket.Id.ToString(),
+            ["messageCount"] = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        };
+        if (result.Response is { } analysis)
+        {
+            metadata["provider"] = analysis.Metadata.Provider;
+            metadata["fallback"] = analysis.Metadata.Fallback ? "true" : "false";
+            metadata["redactionCount"] = analysis.Metadata.RedactionCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            metadata["sentiment"] = analysis.Sentiment.Overall;
+            metadata["escalate"] = analysis.Sentiment.Escalate ? "true" : "false";
+            metadata["actions"] = string.Join(",", analysis.NextBestActions.Select(a => a.Action));
+        }
+        else
+        {
+            metadata["failure"] = result.Failure.ToString()!;
+        }
+
+        await audit.WriteAsync(new AuditEvent(
+            "support.ai.analyzed",
+            result.Response is null ? "failure" : "success",
+            currentUser.UserId,
+            CorrelationId(http),
+            metadata), cancellationToken);
+
+        if (result.Response is not { } response)
+            return Results.Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "support.assistant_unavailable",
+                detail: result.Failure == AgentFailure.NotConfigured
+                    ? "The AI assistant is not configured. You can still reply to the ticket manually."
+                    : "The AI assistant is temporarily unavailable. You can still reply to the ticket manually.");
+
+        // The agent refers to messages by their position in the list we sent; map that back to message IDs
+        // so the UI can show sentiment next to the right message.
+        var messageIds = recent.Select(m => m.Id).ToList();
+        return Results.Ok(new
+        {
+            TicketId = ticket.Id,
+            AnalyzedMessageCount = recent.Count,
+            response.Summary,
+            response.SuggestedReply,
+            Sentiment = new
+            {
+                response.Sentiment.Overall,
+                response.Sentiment.Score,
+                response.Sentiment.Trend,
+                response.Sentiment.Escalate,
+                Messages = response.Sentiment.Messages
+                    .Where(m => m.MessageIndex >= 0 && m.MessageIndex < messageIds.Count)
+                    .Select(m => new { MessageId = messageIds[m.MessageIndex], m.Label, m.Score })
+            },
+            response.NextBestActions,
+            Metadata = new { response.Metadata.Provider, response.Metadata.Fallback, response.Metadata.RedactionCount, response.Metadata.DurationMs }
+        });
     }
 
     // ───────────────────────────── Helpers ─────────────────────────────

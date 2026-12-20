@@ -7,6 +7,7 @@ namespace Onboarding.Api.Extensions;
 public static class RateLimitingExtensions
 {
     public const string AuthPolicy = "auth";
+    public const string AiPolicy = "ai"; // used by the Support module's AI assist endpoint
 
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
     {
@@ -21,6 +22,12 @@ public static class RateLimitingExtensions
             // Stricter policy for login/register/refresh: 10 requests/minute per client.
             options.AddPolicy(AuthPolicy, ctx =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(ctx), _ => Window(10)));
+
+            // AI assist: 20 requests/minute per signed-in user (falls back to IP), to cap model cost and abuse.
+            options.AddPolicy(AiPolicy, ctx =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ctx.User.FindFirst("sub")?.Value is { Length: > 0 } userId ? $"user:{userId}" : ClientKey(ctx),
+                    _ => Window(20)));
 
             options.OnRejected = async (context, ct) =>
             {
