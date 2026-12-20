@@ -24,6 +24,17 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+// The refresh cookie is single-use (rotation with replay detection). Two concurrent refresh calls would send the
+// same cookie twice; the backend treats the second as a replay and revokes the whole session. This happens on
+// every page load in development (StrictMode runs effects twice) and with several tabs, so share one request.
+let refreshInFlight: Promise<AuthResponse> | null = null
+
+function refreshOnce(): Promise<AuthResponse> {
+  refreshInFlight ??= apiFetch<AuthResponse>('/api/auth/refresh', { method: 'POST' })
+    .finally(() => { refreshInFlight = null })
+  return refreshInFlight
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<MeResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -37,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = async () => {
     try {
-      const auth = await apiFetch<AuthResponse>('/api/auth/refresh', { method: 'POST' })
+      const auth = await refreshOnce()
       setAccessToken(auth.accessToken)
       await loadMe()
     } catch {

@@ -1,4 +1,4 @@
-import { AccountCircleRounded, DescriptionRounded, LogoutRounded, PersonRounded, SecurityRounded } from '@mui/icons-material'
+import { AccountCircleRounded, SupportAgentRounded, DescriptionRounded, LogoutRounded, PersonRounded, SecurityRounded } from '@mui/icons-material'
 import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Container, TextField, Typography } from '@mui/material'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -97,6 +97,7 @@ export default function DashboardPage() {
             <Button fullWidth startIcon={<PersonRounded />} sx={{ justifyContent: 'flex-start', background: 'rgba(255,90,31,.08)' }}>Profile</Button>
             <Button fullWidth startIcon={<DescriptionRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} onClick={() => navigate('/applications')}>Applications</Button>
             <Button fullWidth startIcon={<AccountCircleRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} onClick={() => navigate('/kyc')}>KYC documents</Button>
+            <Button fullWidth startIcon={<SupportAgentRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} onClick={() => navigate('/support')}>Support</Button>
           </CardContent>
         </Card>
 

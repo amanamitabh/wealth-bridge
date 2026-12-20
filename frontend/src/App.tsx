@@ -13,6 +13,9 @@ import PlaceholderPage from './pages/PlaceholderPage'
 import ApplicationQueuePage from './features/review/ApplicationQueuePage'
 import ApplicationReviewPage from './features/review/ApplicationReviewPage'
 import KycQueuePage from './features/review/KycQueuePage'
+import AgentQueuePage from './features/support/AgentQueuePage'
+import AgentTicketPage from './features/support/AgentTicketPage'
+import CustomerSupportPage from './features/support/CustomerSupportPage'
 import './App.css'
 
 function Brand() {
@@ -43,7 +46,7 @@ function Header() {
           ) : (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               {user ? (
-                <Button component={RouterLink} to={homePathFor(user)} variant="contained">{hasAnyRole(user, ['Reviewer']) ? 'Review workspace' : 'Dashboard'}</Button>
+                <Button component={RouterLink} to={homePathFor(user)} variant="contained">{hasAnyRole(user, ['Reviewer']) ? 'Review workspace' : hasAnyRole(user, ['Agent']) ? 'Agent workspace' : 'Dashboard'}</Button>
               ) : (
                 <>
                   <Button component={RouterLink} to="/login" color="secondary">Sign in</Button>
@@ -80,6 +83,7 @@ function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: read
 
 const CUSTOMER: readonly Role[] = ['Customer']
 const REVIEWER: readonly Role[] = ['Reviewer']
+const AGENT: readonly Role[] = ['Agent']
 
 export default function App() {
   return (
@@ -93,10 +97,13 @@ export default function App() {
           <Route path="/dashboard" element={<ProtectedRoute roles={CUSTOMER}><DashboardPage /></ProtectedRoute>} />
           <Route path="/applications" element={<ProtectedRoute roles={CUSTOMER}><ApplicationsPage /></ProtectedRoute>} />
           <Route path="/kyc" element={<ProtectedRoute roles={CUSTOMER}><KycPage /></ProtectedRoute>} />
+          <Route path="/support" element={<ProtectedRoute roles={CUSTOMER}><CustomerSupportPage /></ProtectedRoute>} />
+          <Route path="/agent" element={<ProtectedRoute roles={AGENT}><AgentQueuePage /></ProtectedRoute>} />
+          <Route path="/agent/tickets/:id" element={<ProtectedRoute roles={AGENT}><AgentTicketPage /></ProtectedRoute>} />
           <Route path="/review" element={<ProtectedRoute roles={REVIEWER}><ApplicationQueuePage /></ProtectedRoute>} />
           <Route path="/review/kyc" element={<ProtectedRoute roles={REVIEWER}><KycQueuePage /></ProtectedRoute>} />
           <Route path="/review/applications/:id" element={<ProtectedRoute roles={REVIEWER}><ApplicationReviewPage /></ProtectedRoute>} />
-          <Route path="/unauthorized" element={<ProtectedRoute><PlaceholderPage title="No workspace for this account" description="This staff role does not have a portal workspace yet. Sign in with a customer or reviewer account." /></ProtectedRoute>} />
+          <Route path="/unauthorized" element={<ProtectedRoute><PlaceholderPage title="No workspace for this account" description="This account does not have a portal workspace yet. Sign in with a customer, reviewer or agent account." /></ProtectedRoute>} />
           <Route path="*" element={<PlaceholderPage title="Page not found" description="This destination does not exist in the current WealthBridge workflow." />} />
         </Routes>
       </Box>
