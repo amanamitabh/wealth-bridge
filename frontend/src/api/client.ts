@@ -2,6 +2,20 @@ export const API_BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
 let accessToken: string | null = null
 
+/** Error thrown by apiFetch; keeps the HTTP status so callers can react to e.g. 409 Conflict. */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+export const errorMessage = (caught: unknown, fallback: string) =>
+  caught instanceof Error && caught.message ? caught.message : fallback
+
 export function setAccessToken(token: string | null) {
   accessToken = token
 }
@@ -29,7 +43,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     } catch {
       // Keep the status-based fallback for non-JSON responses.
     }
-    throw new Error(message)
+    throw new ApiError(response.status, message)
   }
 
   if (response.status === 204) {

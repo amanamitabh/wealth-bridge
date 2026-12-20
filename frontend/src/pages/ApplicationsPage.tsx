@@ -1,6 +1,7 @@
 import { ArrowForwardRounded, AddRounded, RefreshRounded } from '@mui/icons-material'
 import {
   Alert,
+  AlertTitle,
   Box,
   Button,
   Card,
@@ -72,6 +73,43 @@ const statusColor = (status: StatusValue) => {
 
 const displayStatus = (status: StatusValue) =>
   normalizeStatus(status).replace(/([A-Z])/g, ' $1').trim()
+
+/** Customer-facing explanation of where the application stands and what happens next. */
+function StatusOutcome({ detail }: { detail: ApplicationDetail }) {
+  const status = normalizeStatus(detail.status)
+  const reason = [...detail.timeline].reverse().find((entry) => normalizeStatus(entry.status) === status)?.reason
+  switch (status) {
+    case 'Submitted':
+      return <Alert severity="info" sx={{ mb: 3 }}>Application submitted. Next step: upload your KYC documents on the KYC documents page.</Alert>
+    case 'KycPending':
+      return <Alert severity="info" sx={{ mb: 3 }}>Your documents have been received and are waiting for a reviewer.</Alert>
+    case 'UnderReview':
+      return <Alert severity="warning" sx={{ mb: 3 }}>A reviewer is assessing your application. We will email you when a decision is made.</Alert>
+    case 'InfoRequired':
+      return (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          <AlertTitle>More information needed</AlertTitle>
+          {reason ?? 'Our review team needs more information to continue.'} Please contact support so we can help you complete your application.
+        </Alert>
+      )
+    case 'Approved':
+      return (
+        <Alert severity="success" sx={{ mb: 3 }}>
+          <AlertTitle>Application approved</AlertTitle>
+          {reason ?? 'Congratulations, your application has been approved.'}
+        </Alert>
+      )
+    case 'Rejected':
+      return (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          <AlertTitle>Application not approved</AlertTitle>
+          {reason ?? 'Unfortunately we are unable to approve this application.'}
+        </Alert>
+      )
+    default:
+      return null
+  }
+}
 
 export default function ApplicationsPage() {
   const [products, setProducts] = useState<Product[]>([])
@@ -239,6 +277,8 @@ export default function ApplicationsPage() {
                   <Chip label={displayStatus(detail.status)} color={statusColor(detail.status)} />
                 </Box>
 
+                <StatusOutcome detail={detail} />
+
                 {normalizeStatus(detail.status) === 'Draft' ? (
                   <Box component="form" onSubmit={updateDraft} sx={{ mb: 4 }}>
                     <Typography variant="h6" sx={{ mb: 2, fontWeight: 800 }}>Application details</Typography>
@@ -264,7 +304,7 @@ export default function ApplicationsPage() {
                   {detail.timeline.map((entry, index) => (
                     <Box key={`${entry.status}-${index}`} sx={{ borderLeft: '3px solid', borderColor: index === detail.timeline.length - 1 ? 'primary.main' : '#D9D9D5', pl: 2, py: 0.5 }}>
                       <Typography sx={{ fontWeight: 800 }}>{displayStatus(entry.status)}</Typography>
-                      {entry.reason && <Typography sx={{ color: 'error.main', mt: 0.25 }}>{entry.reason}</Typography>}
+                      {entry.reason && <Typography sx={{ color: normalizeStatus(entry.status) === 'Rejected' ? 'error.main' : 'text.primary', mt: 0.25 }}>{entry.reason}</Typography>}
                       <Typography sx={{ color: 'text.secondary', fontSize: '0.82rem', mt: 0.25 }}>{new Date(entry.createdAtUtc).toLocaleString()}</Typography>
                     </Box>
                   ))}

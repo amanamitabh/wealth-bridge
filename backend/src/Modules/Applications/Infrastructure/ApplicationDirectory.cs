@@ -58,6 +58,11 @@ internal sealed class ApplicationDirectory(ApplicationsDbContext db) : IApplicat
         if (application is null)
             return Result.Failure(Error.NotFound("application.not_found", "The application was not found."));
 
+        // Idempotent: an application with several KYC documents is already under review
+        // after the first document is verified, so later verifications must not fail.
+        if (application.Status == ApplicationStatus.UnderReview)
+            return Result.Success();
+
         var result = application.MoveToUnderReview();
         if (result.IsFailure)
             return result;

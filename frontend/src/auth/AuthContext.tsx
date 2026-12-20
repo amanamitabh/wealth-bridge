@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, setAccessToken } from '../api/client'
 
 export type MeResponse = {
@@ -15,7 +16,7 @@ type AuthResponse = {
 type AuthContextValue = {
   user: MeResponse | null
   isLoading: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<MeResponse>
   register: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   refreshSession: () => Promise<void>
@@ -26,10 +27,12 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<MeResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const queryClient = useQueryClient()
 
   const loadMe = async () => {
     const me = await apiFetch<MeResponse>('/api/me')
     setUser(me)
+    return me
   }
 
   const refreshSession = async () => {
@@ -53,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
     })
     setAccessToken(auth.accessToken)
-    await loadMe()
+    return loadMe()
   }
 
   const register = async (email: string, password: string) => {
@@ -69,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setAccessToken(null)
       setUser(null)
+      // Drop cached data so the next user on this browser never sees the previous user's records.
+      queryClient.clear()
     }
   }
 

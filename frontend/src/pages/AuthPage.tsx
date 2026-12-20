@@ -3,6 +3,7 @@ import { Alert, Box, Button, Card, CardContent, IconButton, InputAdornment, Text
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { homePathFor } from '../auth/roles'
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -18,8 +19,8 @@ export function LoginPage() {
     setError('')
     setSubmitting(true)
     try {
-      await login(email.trim(), password)
-      navigate('/dashboard')
+      const me = await login(email.trim(), password)
+      navigate(homePathFor(me), { replace: true })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Sign-in failed.')
     } finally {

@@ -3,12 +3,16 @@ import type { ReactNode } from 'react'
 import { AppBar, Box, Button, CircularProgress, Container, IconButton, Toolbar, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { Link as RouterLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
+import { hasAnyRole, homePathFor, type Role } from './auth/roles'
 import { LoginPage, RegisterPage } from './pages/AuthPage'
 import ApplicationsPage from './pages/ApplicationsPage'
 import DashboardPage from './pages/DashboardPage'
 import KycPage from './pages/KycPage'
 import LandingPage from './pages/LandingPage'
 import PlaceholderPage from './pages/PlaceholderPage'
+import ApplicationQueuePage from './features/review/ApplicationQueuePage'
+import ApplicationReviewPage from './features/review/ApplicationReviewPage'
+import KycQueuePage from './features/review/KycQueuePage'
 import './App.css'
 
 function Brand() {
@@ -35,11 +39,11 @@ function Header() {
         <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 72 }}>
           <Brand />
           {isMobile ? (
-            <IconButton component={RouterLink} to={user ? '/dashboard' : '/login'} aria-label="Open account"><MenuRounded /></IconButton>
+            <IconButton component={RouterLink} to={homePathFor(user)} aria-label="Open account"><MenuRounded /></IconButton>
           ) : (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               {user ? (
-                <Button component={RouterLink} to="/dashboard" variant="contained">Dashboard</Button>
+                <Button component={RouterLink} to={homePathFor(user)} variant="contained">{hasAnyRole(user, ['Reviewer']) ? 'Review workspace' : 'Dashboard'}</Button>
               ) : (
                 <>
                   <Button component={RouterLink} to="/login" color="secondary">Sign in</Button>
@@ -65,11 +69,17 @@ function Footer() {
   )
 }
 
-function ProtectedRoute({ children }: { children: ReactNode }) {
+function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: readonly Role[] }) {
   const { user, isLoading } = useAuth()
   if (isLoading) return <Box sx={{ minHeight: 520, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
-  return user ? <>{children}</> : <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" replace />
+  // Signed in but wrong role: send them to their own workspace instead of a page that will 403.
+  if (roles && !hasAnyRole(user, roles)) return <Navigate to={homePathFor(user)} replace />
+  return <>{children}</>
 }
+
+const CUSTOMER: readonly Role[] = ['Customer']
+const REVIEWER: readonly Role[] = ['Reviewer']
 
 export default function App() {
   return (
@@ -80,9 +90,13 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-          <Route path="/applications" element={<ProtectedRoute><ApplicationsPage /></ProtectedRoute>} />
-          <Route path="/kyc" element={<ProtectedRoute><KycPage /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute roles={CUSTOMER}><DashboardPage /></ProtectedRoute>} />
+          <Route path="/applications" element={<ProtectedRoute roles={CUSTOMER}><ApplicationsPage /></ProtectedRoute>} />
+          <Route path="/kyc" element={<ProtectedRoute roles={CUSTOMER}><KycPage /></ProtectedRoute>} />
+          <Route path="/review" element={<ProtectedRoute roles={REVIEWER}><ApplicationQueuePage /></ProtectedRoute>} />
+          <Route path="/review/kyc" element={<ProtectedRoute roles={REVIEWER}><KycQueuePage /></ProtectedRoute>} />
+          <Route path="/review/applications/:id" element={<ProtectedRoute roles={REVIEWER}><ApplicationReviewPage /></ProtectedRoute>} />
+          <Route path="/unauthorized" element={<ProtectedRoute><PlaceholderPage title="No workspace for this account" description="This staff role does not have a portal workspace yet. Sign in with a customer or reviewer account." /></ProtectedRoute>} />
           <Route path="*" element={<PlaceholderPage title="Page not found" description="This destination does not exist in the current WealthBridge workflow." />} />
         </Routes>
       </Box>
