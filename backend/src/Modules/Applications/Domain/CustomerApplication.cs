@@ -56,14 +56,21 @@ public sealed class CustomerApplication : Entity
         return Result.Success();
     }
 
+    public const string KycResubmittedReason = "Customer provided additional KYC documents.";
+
+    /// <summary>
+    /// Submitted → KycPending on the first confirmed KYC document, or
+    /// InfoRequired → KycPending when the customer resubmits documents after a reviewer request.
+    /// </summary>
     public Result MoveToKycPending()
     {
-        if (Status != ApplicationStatus.Submitted)
-            return Result.Failure(Error.Conflict("application.invalid_transition", "Only submitted applications can enter KYC pending."));
+        if (Status != ApplicationStatus.Submitted && Status != ApplicationStatus.InfoRequired)
+            return Result.Failure(Error.Conflict("application.invalid_transition", "Only submitted or information-required applications can enter KYC pending."));
 
+        var reason = Status == ApplicationStatus.InfoRequired ? KycResubmittedReason : null;
         Status = ApplicationStatus.KycPending;
         Touch();
-        _timeline.Add(ApplicationTimelineEntry.Create(Id, ApplicationStatus.KycPending));
+        _timeline.Add(ApplicationTimelineEntry.Create(Id, ApplicationStatus.KycPending, reason));
         return Result.Success();
     }
 

@@ -14,6 +14,8 @@ using Onboarding.Applications;
 using Onboarding.Applications.Infrastructure;
 using Onboarding.Kyc;
 using Onboarding.Kyc.Infrastructure;
+using Onboarding.Support;
+using Onboarding.Support.Infrastructure;
 using System.Text.Json.Serialization;
 
 Log.Logger = new LoggerConfiguration()
@@ -66,6 +68,7 @@ try
     builder.Services.AddPlatformModule(builder.Configuration);
     builder.Services.AddApplicationsModule(builder.Configuration);
     builder.Services.AddKycModule(builder.Configuration);
+    builder.Services.AddSupportModule(builder.Configuration);
 
     var app = builder.Build();
 
@@ -97,6 +100,9 @@ try
 
         var kycDb = scope.ServiceProvider.GetRequiredService<KycDbContext>();
         await kycDb.Database.MigrateAsync();
+
+        var supportDb = scope.ServiceProvider.GetRequiredService<SupportDbContext>();
+        await supportDb.Database.MigrateAsync();
     }
 
     app.UseRateLimiter();
@@ -111,6 +117,7 @@ try
     app.MapIdentityEndpoints();
     app.MapApplicationsEndpoints();
     app.MapKycEndpoints();
+    app.MapSupportEndpoints();
 
     app.Run();
 }

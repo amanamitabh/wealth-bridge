@@ -77,6 +77,7 @@ public static class IdentityModule
             options.AddPolicy("Customer", policy => policy.RequireRole(Roles.Customer));
             options.AddPolicy("Staff", policy => policy.RequireRole(Roles.Staff));
             options.AddPolicy("Reviewer", policy => policy.RequireRole(Roles.Reviewer));
+            options.AddPolicy("Agent", policy => policy.RequireRole(Roles.Agent));
         });
 
         return services;

@@ -20,6 +20,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 import { apiFetch } from '../api/client'
 
 type Product = {
@@ -89,7 +90,10 @@ function StatusOutcome({ detail }: { detail: ApplicationDetail }) {
       return (
         <Alert severity="info" sx={{ mb: 3 }}>
           <AlertTitle>More information needed</AlertTitle>
-          {reason ?? 'Our review team needs more information to continue.'} Please contact support so we can help you complete your application.
+          {reason ?? 'Our review team needs more information to continue.'}
+          <Box sx={{ mt: 1.5 }}>
+            <Button component={RouterLink} to={`/kyc?application=${detail.id}`} variant="contained" size="small">Upload documents</Button>
+          </Box>
         </Alert>
       )
     case 'Approved':

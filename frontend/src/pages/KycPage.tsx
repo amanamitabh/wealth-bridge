@@ -1,6 +1,7 @@
 import { CloudUploadRounded, DownloadRounded, RefreshRounded } from '@mui/icons-material'
 import {
   Alert,
+  AlertTitle,
   Box,
   Button,
   Card,
@@ -14,6 +15,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client'
 
 type ApplicationSummary = {
@@ -21,6 +23,10 @@ type ApplicationSummary = {
   productId: string
   status: string | number
   createdAtUtc: string
+}
+
+type ApplicationDetail = ApplicationSummary & {
+  timeline: Array<{ status: string | number; reason: string | null; createdAtUtc: string }>
 }
 
 type DocumentItem = {
@@ -60,6 +66,15 @@ const displayStatus = (value: string | number) =>
 const displayDocumentType = (value: string | number) =>
   normalizeEnum(value, documentTypeNames).replace(/([A-Z])/g, ' $1').trim()
 
+// InfoRequired is listed first: those applications are blocked until the customer resubmits.
+const UPLOADABLE_STATUSES = ['InfoRequired', 'Submitted', 'KycPending'] as const
+
+const applicationStatusOf = (application: ApplicationSummary) => normalizeEnum(application.status, applicationStatusNames)
+const isUploadable = (application: ApplicationSummary) =>
+  (UPLOADABLE_STATUSES as readonly string[]).includes(applicationStatusOf(application))
+const uploadPriority = (application: ApplicationSummary) =>
+  (UPLOADABLE_STATUSES as readonly string[]).indexOf(applicationStatusOf(application))
+
 const documentStatusColor = (value: string | number) => {
   const status = normalizeEnum(value, statusNames)
   if (status === 'Verified') return 'success' as const
@@ -69,8 +84,11 @@ const documentStatusColor = (value: string | number) => {
 }
 
 export default function KycPage() {
+  const [searchParams] = useSearchParams()
+  const requestedApplicationId = searchParams.get('application')
   const [applications, setApplications] = useState<ApplicationSummary[]>([])
   const [applicationId, setApplicationId] = useState('')
+  const [fetchedReason, setFetchedReason] = useState<{ applicationId: string; reason: string | null } | null>(null)
   const [documents, setDocuments] = useState<DocumentItem[]>([])
   const [documentType, setDocumentType] = useState('IdentityDocument')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -79,10 +97,14 @@ export default function KycPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  const uploadableApplications = useMemo(() => applications.filter((application) => {
-    const status = normalizeEnum(application.status, applicationStatusNames)
-    return status === 'Submitted' || status === 'KycPending'
-  }), [applications])
+  const uploadableApplications = useMemo(
+    () => applications.filter(isUploadable).sort((a, b) => uploadPriority(a) - uploadPriority(b)),
+    [applications],
+  )
+  const selectedApplication = uploadableApplications.find((application) => application.id === applicationId)
+  const selectedIsInfoRequired = !!selectedApplication && applicationStatusOf(selectedApplication) === 'InfoRequired'
+  // Only trust a reason that was fetched for the currently selected application.
+  const infoRequiredReason = selectedIsInfoRequired && fetchedReason?.applicationId === applicationId ? fetchedReason.reason : null
 
   const loadApplications = async () => {
     setLoading(true)
@@ -91,11 +113,10 @@ export default function KycPage() {
       const items = await apiFetch<ApplicationSummary[]>('/api/applications')
       setApplications(items)
       if (!applicationId && items.length) {
-        const firstUploadable = items.find((item) => {
-          const status = normalizeEnum(item.status, applicationStatusNames)
-          return status === 'Submitted' || status === 'KycPending'
-        })
-        if (firstUploadable) setApplicationId(firstUploadable.id)
+        const uploadable = items.filter(isUploadable).sort((a, b) => uploadPriority(a) - uploadPriority(b))
+        // Honour a deep link (?application=<id>) from the applications page, otherwise pick the most urgent one.
+        const preferred = uploadable.find((item) => item.id === requestedApplicationId) ?? uploadable[0]
+        if (preferred) setApplicationId(preferred.id)
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to load applications.')
@@ -125,6 +146,19 @@ export default function KycPage() {
     loadDocuments(applicationId)
   }, [applicationId])
 
+  // Show the reviewer's reason so the customer knows what to provide.
+  useEffect(() => {
+    if (!applicationId || !selectedIsInfoRequired) return
+    let cancelled = false
+    apiFetch<ApplicationDetail>(`/api/applications/${applicationId}`)
+      .then((detail) => {
+        const latest = [...detail.timeline].reverse().find((entry) => normalizeEnum(entry.status, applicationStatusNames) === 'InfoRequired')
+        if (!cancelled) setFetchedReason({ applicationId, reason: latest?.reason ?? null })
+      })
+      .catch(() => { if (!cancelled) setFetchedReason({ applicationId, reason: null }) })
+    return () => { cancelled = true }
+  }, [applicationId, selectedIsInfoRequired])
+
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
     setSelectedFile(event.target.files?.[0] ?? null)
     setError('')
@@ -134,7 +168,7 @@ export default function KycPage() {
   const uploadDocument = async (event: FormEvent) => {
     event.preventDefault()
     if (!applicationId) {
-      setError('Select an application that is submitted or awaiting KYC.')
+      setError('Select an application that is accepting documents.')
       return
     }
     if (!selectedFile) {
@@ -183,8 +217,11 @@ export default function KycPage() {
         throw new Error(`Secure upload failed with status ${upload.status}.${responseText ? ` ${responseText.slice(0, 300)}` : ''}`)
       }
 
+      const wasResubmission = selectedIsInfoRequired
       await apiFetch(`/api/applications/${applicationId}/documents/${initiated.id}/confirm`, { method: 'POST' })
-      setSuccess('Document uploaded and security confirmation completed.')
+      setSuccess(wasResubmission
+        ? 'Document uploaded. Your application has been sent back to our review team.'
+        : 'Document uploaded and security confirmation completed.')
       setSelectedFile(null)
       await loadDocuments(applicationId)
       await loadApplications()
@@ -229,16 +266,26 @@ export default function KycPage() {
       {success && <Alert severity="success" sx={{ mb: 3 }}>{success}</Alert>}
 
       {uploadableApplications.length === 0 ? (
-        <Card><CardContent sx={{ p: 4 }}><Typography variant="h6" sx={{ fontWeight: 800 }}>No application is ready for document upload</Typography><Typography sx={{ color: 'text.secondary', mt: 1 }}>Submit an application before uploading KYC documents.</Typography></CardContent></Card>
+        <Card><CardContent sx={{ p: 4 }}><Typography variant="h6" sx={{ fontWeight: 800 }}>No application is ready for document upload</Typography><Typography sx={{ color: 'text.secondary', mt: 1 }}>Documents can be uploaded once an application is submitted, or when our review team asks for more information.</Typography></CardContent></Card>
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(260px, .65fr) minmax(420px, 1.35fr)' }, gap: 3 }}>
           <Card sx={{ alignSelf: 'start' }}>
             <CardContent sx={{ p: 3 }}>
               <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Upload document</Typography>
+              {selectedIsInfoRequired && (
+                <Alert severity="info" sx={{ mb: 2 }}>
+                  <AlertTitle>More information needed</AlertTitle>
+                  {infoRequiredReason ?? 'Our review team needs more information.'} Uploading a new document sends your application back for review.
+                </Alert>
+              )}
               <Box component="form" onSubmit={uploadDocument}>
                 <Stack spacing={2}>
                   <TextField label="Application" select value={applicationId} onChange={(event) => setApplicationId(event.target.value)}>
-                    {uploadableApplications.map((application) => <MenuItem key={application.id} value={application.id}>{application.id.slice(0, 8).toUpperCase()}</MenuItem>)}
+                    {uploadableApplications.map((application) => (
+                      <MenuItem key={application.id} value={application.id}>
+                        {application.id.slice(0, 8).toUpperCase()} · {normalizeEnum(application.status, applicationStatusNames).replace(/([A-Z])/g, ' $1').trim()}
+                      </MenuItem>
+                    ))}
                   </TextField>
                   <TextField label="Document type" select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
                     <MenuItem value="IdentityDocument">Identity document</MenuItem>
@@ -252,7 +299,7 @@ export default function KycPage() {
                   </Button>
                   <Typography sx={{ color: 'text.secondary', fontSize: '0.82rem' }}>Maximum file size: 10 MB</Typography>
                   <Button type="submit" variant="contained" disabled={uploading || !selectedFile} startIcon={uploading ? <CircularProgress size={18} color="inherit" /> : <CloudUploadRounded />}>
-                    {uploading ? 'Uploading…' : 'Upload securely'}
+                    {uploading ? 'Uploading…' : selectedIsInfoRequired ? 'Upload and resubmit' : 'Upload securely'}
                   </Button>
                 </Stack>
               </Box>

@@ -52,12 +52,12 @@ internal static class KycEndpoints
         var application = await applications.FindOwnedAsync(applicationId, currentUser.UserId, cancellationToken);
         if (application is null)
             return Results.NotFound();
-        if (application.Status is not ("Submitted" or "KycPending"))
+        if (!AcceptsDocuments(application.Status))
             return Results.Conflict(new ProblemDetails
             {
                 Status = 409,
                 Title = "kyc.application_not_accepting_documents",
-                Detail = "Documents can only be uploaded for submitted or KYC-pending applications."
+                Detail = "Documents can only be uploaded for submitted, KYC-pending, or information-required applications."
             });
         if (request.SizeBytes is < 1 or > MaxDocumentBytes)
             return Results.BadRequest(new ProblemDetails
@@ -171,7 +171,7 @@ internal static class KycEndpoints
         {
             var rejected = document.Reject("File size is outside the allowed range.");
             if (rejected.IsFailure)
-                return Results.Conflict(rejected.Error.Message);
+                return Problem(rejected.Error);
             await db.SaveChangesAsync(cancellationToken);
             return Results.BadRequest(new ProblemDetails
             {
@@ -185,7 +185,7 @@ internal static class KycEndpoints
         {
             var rejected = document.Reject("File contents do not match the declared document type.");
             if (rejected.IsFailure)
-                return Results.Conflict(rejected.Error.Message);
+                return Problem(rejected.Error);
             await db.SaveChangesAsync(cancellationToken);
             return Results.BadRequest(new ProblemDetails
             {
@@ -197,7 +197,7 @@ internal static class KycEndpoints
 
         var quarantined = document.MarkQuarantined(sizeBytes);
         if (quarantined.IsFailure)
-            return Results.Conflict(quarantined.Error.Message);
+            return Problem(quarantined.Error);
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -206,7 +206,7 @@ internal static class KycEndpoints
         {
             var rejected = document.Reject("The malware scan failed.");
             if (rejected.IsFailure)
-                return Results.Conflict(rejected.Error.Message);
+                return Problem(rejected.Error);
             await db.SaveChangesAsync(cancellationToken);
             return Results.BadRequest(new ProblemDetails
             {
@@ -218,17 +218,30 @@ internal static class KycEndpoints
 
         var scanPassed = document.MarkScanPassed();
         if (scanPassed.IsFailure)
-            return Results.Conflict(scanPassed.Error.Message);
+            return Problem(scanPassed.Error);
+
+        var applicationBefore = await applications.FindOwnedAsync(applicationId, currentUser.UserId, cancellationToken);
+        var isResubmission = applicationBefore?.Status == "InfoRequired";
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await platformDb.Database.UseTransactionAsync(transaction.GetDbTransaction(), cancellationToken);
 
+        // A Conflict here only means the application is already KycPending (later documents); that is fine.
         var applicationResult = await applications.MoveToKycPendingAsync(applicationId, currentUser.UserId, cancellationToken);
-        if (applicationResult.IsFailure)
-        {
-            if (applicationResult.Error.Type != Onboarding.Shared.Results.ErrorType.Conflict)
-                return Results.Conflict(applicationResult.Error.Message);
-        }
+        if (applicationResult.IsFailure && applicationResult.Error.Type != Onboarding.Shared.Results.ErrorType.Conflict)
+            return Problem(applicationResult.Error);
+
+        if (isResubmission && applicationResult.IsSuccess)
+            audit.Append(new AuditEvent(
+                "applications.application.kyc_resubmitted",
+                "success",
+                currentUser.UserId,
+                CorrelationId(http),
+                new Dictionary<string, string>
+                {
+                    ["applicationId"] = applicationId.ToString(),
+                    ["documentId"] = documentId.ToString()
+                }));
 
         audit.Append(new AuditEvent(
             "kyc.document.scan_passed",
@@ -380,14 +393,14 @@ internal static class KycEndpoints
 
         var result = document.Verify();
         if (result.IsFailure)
-            return Results.Conflict(result.Error.Message);
+            return Problem(result.Error);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await platformDb.Database.UseTransactionAsync(transaction.GetDbTransaction(), cancellationToken);
 
         var applicationResult = await applications.MoveToUnderReviewAsync(document.ApplicationId, cancellationToken);
         if (applicationResult.IsFailure)
-            return Results.Conflict(applicationResult.Error.Message);
+            return Problem(applicationResult.Error);
 
         audit.Append(new AuditEvent(
             "kyc.document.verified",
@@ -450,7 +463,7 @@ internal static class KycEndpoints
             request.Reason,
             cancellationToken);
         if (applicationResult.IsFailure)
-            return Results.Conflict(applicationResult.Error.Message);
+            return Problem(applicationResult.Error);
 
         audit.Append(new AuditEvent(
             "kyc.document.rejected",
@@ -500,6 +513,27 @@ internal static class KycEndpoints
         db.Documents.Remove(document);
         await db.SaveChangesAsync(cancellationToken);
         return Results.NoContent();
+    }
+
+    private static bool AcceptsDocuments(string applicationStatus) =>
+        applicationStatus is "Submitted" or "KycPending" or "InfoRequired";
+
+    /// <summary>Maps a domain error to a ProblemDetails response so clients always get a consistent error body.</summary>
+    private static IResult Problem(Onboarding.Shared.Results.Error error)
+    {
+        var status = error.Type switch
+        {
+            Onboarding.Shared.Results.ErrorType.Validation => StatusCodes.Status400BadRequest,
+            Onboarding.Shared.Results.ErrorType.NotFound => StatusCodes.Status404NotFound,
+            Onboarding.Shared.Results.ErrorType.Conflict => StatusCodes.Status409Conflict,
+            Onboarding.Shared.Results.ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            Onboarding.Shared.Results.ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+            _ => StatusCodes.Status500InternalServerError
+        };
+        return Results.Problem(
+            statusCode: status,
+            title: error.Code,
+            detail: status == StatusCodes.Status500InternalServerError ? null : error.Message);
     }
 
     private static string CorrelationId(HttpContext http)
