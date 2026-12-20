@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AddRounded, RefreshRounded, SendRounded } from '@mui/icons-material'
+import { AddRounded } from '@mui/icons-material'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent,
-  DialogTitle, Divider, MenuItem, Stack, TextField, Typography,
+  Alert, Box, Button, ButtonBase, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
+  DialogTitle, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -10,8 +10,10 @@ import { Controller, useForm } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { apiFetch, errorMessage } from '../../api/client'
-import { applicationStatus, formatDateTime, humanize, type EnumValue } from '../../api/status'
+import { applicationStatus, type EnumValue } from '../../api/status'
 import { customerSupportApi, MESSAGE_MAX, SUBJECT_MAX, SUBJECT_MIN, ticketStatusColor, ticketStatusLabel } from '../../api/support'
+import PageHeader from '../../components/PageHeader'
+import { canvas, rule } from '../../theme'
 import MessageThread from './MessageThread'
 import { supportKeys, useCustomerTicket, useCustomerTickets } from './queries'
 
@@ -20,7 +22,7 @@ type ApplicationOption = { id: string; status: EnumValue }
 const newTicketSchema = z.object({
   subject: z.string().trim().min(SUBJECT_MIN, `At least ${SUBJECT_MIN} characters.`).max(SUBJECT_MAX, `At most ${SUBJECT_MAX} characters.`),
   applicationId: z.string(),
-  message: z.string().trim().min(1, 'Please describe your question.').max(MESSAGE_MAX, `At most ${MESSAGE_MAX} characters.`),
+  message: z.string().trim().min(1, 'Tell us what you need help with.').max(MESSAGE_MAX, `At most ${MESSAGE_MAX} characters.`),
 })
 type NewTicket = z.infer<typeof newTicketSchema>
 
@@ -64,116 +66,126 @@ export default function CustomerSupportPage() {
 
   const replyTooLong = reply.trim().length > MESSAGE_MAX
 
-  return (
-    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-      <Box sx={{ display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 2, mb: 4, flexDirection: { xs: 'column', sm: 'row' } }}>
-        <Box>
-          <Typography component="h1" variant="h3" sx={{ fontWeight: 800, mb: 0.5 }}>Support</Typography>
-          <Typography sx={{ color: 'text.secondary' }}>Ask a question and our support team will get back to you.</Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<RefreshRounded />} onClick={refreshAll}>Refresh</Button>
-          <Button variant="contained" startIcon={<AddRounded />} onClick={() => { create.reset(); setCreateOpen(true) }}>New ticket</Button>
-        </Stack>
-      </Box>
+  const tickets_ = tickets.data ?? []
+  const openNew = () => { create.reset(); setCreateOpen(true) }
+  const APP_STATUS: Record<string, string> = { Draft: 'draft', Submitted: 'submitted', KycPending: 'checking your ID', UnderReview: 'in review', InfoRequired: 'action needed', Approved: 'approved', Rejected: 'not approved' }
 
-      {tickets.isError && <Alert severity="error" sx={{ mb: 3 }}>{errorMessage(tickets.error, 'Unable to load your tickets.')}</Alert>}
+  return (
+    <>
+      <PageHeader
+        title="Help and support"
+        description="Ask us anything about your account or an application. A member of our team replies here, and we email you when they do."
+        actions={tickets_.length > 0 && <Button variant="contained" startIcon={<AddRounded />} onClick={openNew}>Ask a question</Button>}
+      />
+
+      {tickets.isError && <Alert severity="error" sx={{ mb: 3 }}>{errorMessage(tickets.error, 'Your conversations could not be loaded. Refresh the page to try again.')}</Alert>}
 
       {tickets.isLoading ? (
-        <Box sx={{ minHeight: 300, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
+        <Box sx={{ minHeight: 240, display: 'grid', placeItems: 'center' }}><CircularProgress size={28} color="secondary" /></Box>
+      ) : tickets_.length === 0 ? (
+        <Box sx={{ border: `1px dashed ${rule}`, borderRadius: 3, p: { xs: 3, md: 5 }, maxWidth: 560 }}>
+          <Typography variant="h3">No conversations yet</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1, mb: 2.5 }}>If something about your account or an application isn't clear, ask us. You'll usually hear back within one working day.</Typography>
+          <Button variant="contained" startIcon={<AddRounded />} onClick={openNew}>Ask a question</Button>
+        </Box>
       ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(260px, .7fr) minmax(420px, 1.3fr)' }, gap: 3 }}>
-          <Stack spacing={2}>
-            {(tickets.data ?? []).length === 0 ? (
-              <Card><CardContent sx={{ p: 3 }}><Typography sx={{ fontWeight: 800 }}>No tickets yet</Typography><Typography sx={{ color: 'text.secondary', mt: 1 }}>Raise a ticket if you need help with your account or an application.</Typography></CardContent></Card>
-            ) : (tickets.data ?? []).map((item) => (
-              <Card key={item.id} onClick={() => select(item.id)} sx={{ cursor: 'pointer', borderColor: selectedId === item.id ? 'primary.main' : '#ECECE8', borderWidth: selectedId === item.id ? 2 : 1 }}>
-                <CardContent>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 2 }}>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 800, wordBreak: 'break-word' }}>{item.subject}</Typography>
-                      <Typography sx={{ color: 'text.secondary', mt: 0.5, fontSize: '0.85rem' }}>Updated {formatDateTime(item.lastMessageAtUtc)} · {item.messageCount} message(s)</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '280px 1fr' }, gap: { xs: 3, md: 5 }, alignItems: 'start' }}>
+          <Box component="ul" aria-label="Your conversations" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.5 }}>
+            {tickets_.map((item) => {
+              const selected = selectedId === item.id
+              return (
+                <li key={item.id}>
+                  <ButtonBase
+                    onClick={() => select(item.id)}
+                    aria-current={selected ? 'true' : undefined}
+                    sx={{
+                      width: '100%', textAlign: 'left', display: 'block', px: 1.75, py: 1.5, borderRadius: 2,
+                      border: '1px solid', borderColor: selected ? rule : 'transparent', backgroundColor: selected ? canvas : 'transparent',
+                      '&:hover': { backgroundColor: canvas },
+                      '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
+                    }}
+                  >
+                    <Typography sx={{ fontWeight: 650, wordBreak: 'break-word' }}>{item.subject}</Typography>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                      <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{new Date(item.lastMessageAtUtc).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</Typography>
+                      <Chip size="small" label={ticketStatusLabel(item.status, 'customer')} color={ticketStatusColor(item.status, 'customer')} />
                     </Box>
-                    <Chip size="small" label={ticketStatusLabel(item.status, 'customer')} color={ticketStatusColor(item.status, 'customer')} />
-                  </Box>
-                </CardContent>
-              </Card>
-            ))}
-          </Stack>
+                  </ButtonBase>
+                </li>
+              )
+            })}
+          </Box>
 
-          <Card sx={{ minHeight: 420 }}>
-            {!selectedId ? (
-              <Box sx={{ minHeight: 420, display: 'grid', placeItems: 'center', px: 3, textAlign: 'center' }}>
-                <Typography color="text.secondary">Select or create a ticket to see the conversation.</Typography>
-              </Box>
-            ) : ticket.isLoading ? (
-              <Box sx={{ minHeight: 420, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
+          <Box component="section" sx={{ minWidth: 0 }}>
+            {!selectedId ? null : ticket.isLoading ? (
+              <Box sx={{ minHeight: 240, display: 'grid', placeItems: 'center' }}><CircularProgress size={28} color="secondary" /></Box>
             ) : ticket.isError || !ticket.data ? (
-              <CardContent><Alert severity="error">{errorMessage(ticket.error, 'Unable to load this ticket.')}</Alert></CardContent>
+              <Alert severity="error">{errorMessage(ticket.error, 'This conversation could not be loaded.')}</Alert>
             ) : (
-              <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, mb: 2 }}>
+              <>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, mb: 3 }}>
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="h5" sx={{ fontWeight: 800, wordBreak: 'break-word' }}>{ticket.data.subject}</Typography>
-                    <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>Reference {ticket.data.id.slice(0, 8).toUpperCase()}</Typography>
+                    <Typography component="h2" variant="h2" sx={{ wordBreak: 'break-word' }}>{ticket.data.subject}</Typography>
+                    <Typography color="text.secondary" sx={{ mt: 0.5 }}>Reference {ticket.data.id.slice(0, 8).toUpperCase()}</Typography>
                   </Box>
                   <Chip label={ticketStatusLabel(ticket.data.status, 'customer')} color={ticketStatusColor(ticket.data.status, 'customer')} />
                 </Box>
-                <Divider sx={{ mb: 3 }} />
                 <MessageThread messages={ticket.data.messages} viewer="customer" />
-                <Divider sx={{ my: 3 }} />
-                {ticket.data.status === 'Resolved' && (
-                  <Alert severity="success" sx={{ mb: 2 }}>This ticket is resolved. Replying will reopen it.</Alert>
-                )}
-                {sendReply.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(sendReply.error, 'Unable to send your reply.')}</Alert>}
-                <TextField
-                  label="Your reply"
-                  value={reply}
-                  onChange={(e) => setReply(e.target.value)}
-                  multiline
-                  minRows={3}
-                  fullWidth
-                  error={replyTooLong}
-                  helperText={`${reply.trim().length}/${MESSAGE_MAX}`}
-                />
-                <Button sx={{ mt: 1.5 }} variant="contained" endIcon={<SendRounded />} disabled={!reply.trim() || replyTooLong || sendReply.isPending} onClick={() => sendReply.mutate()}>
-                  {sendReply.isPending ? 'Sending…' : 'Send reply'}
-                </Button>
-              </CardContent>
+                <Box component="form" onSubmit={(e) => { e.preventDefault(); if (reply.trim() && !replyTooLong) sendReply.mutate() }} sx={{ mt: 3, pt: 3, borderTop: `1px solid ${rule}` }}>
+                  {ticket.data.status === 'Resolved' && (
+                    <Typography color="text.secondary" sx={{ mb: 1.5 }}>We marked this as resolved. If you reply, we'll pick it up again.</Typography>
+                  )}
+                  {sendReply.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(sendReply.error, 'Your reply was not sent. Try again.')}</Alert>}
+                  <TextField
+                    label="Write a reply"
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                    multiline
+                    minRows={3}
+                    fullWidth
+                    error={replyTooLong}
+                    helperText={replyTooLong ? `Keep it under ${MESSAGE_MAX.toLocaleString()} characters.` : ' '}
+                  />
+                  <Button type="submit" sx={{ mt: 0.5 }} variant="contained" disabled={!reply.trim() || replyTooLong || sendReply.isPending}>
+                    {sendReply.isPending ? 'Sending…' : 'Send reply'}
+                  </Button>
+                </Box>
+              </>
             )}
-          </Card>
+          </Box>
         </Box>
       )}
 
       <Dialog open={createOpen} onClose={create.isPending ? undefined : () => setCreateOpen(false)} fullWidth maxWidth="sm">
         <Box component="form" noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
-          <DialogTitle sx={{ fontWeight: 800 }}>New support ticket</DialogTitle>
+          <DialogTitle>Ask a question</DialogTitle>
           <DialogContent>
-            {create.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(create.error, 'Unable to create the ticket.')}</Alert>}
-            <Alert severity="info" sx={{ mb: 2 }}>Please do not include passwords or full card numbers in your message.</Alert>
+            {create.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(create.error, 'Your question was not sent. Try again.')}</Alert>}
+            <Typography color="text.secondary" sx={{ mb: 2 }}>Please don't include passwords or full card numbers.</Typography>
             <Stack spacing={2} sx={{ pt: 1 }}>
               <Controller name="subject" control={form.control} render={({ field, fieldState }) => (
-                <TextField {...field} label="Subject" error={!!fieldState.error} helperText={fieldState.error?.message} />
+                <TextField {...field} label="Subject" placeholder="For example, which documents do I need?" error={!!fieldState.error} helperText={fieldState.error?.message} />
               )} />
               <Controller name="applicationId" control={form.control} render={({ field }) => (
-                <TextField {...field} select label="Related application (optional)" helperText={applications.isLoading ? 'Loading applications…' : undefined}>
-                  <MenuItem value="">None</MenuItem>
-                  {(applications.data ?? []).map((app) => (
-                    <MenuItem key={app.id} value={app.id}>{app.id.slice(0, 8).toUpperCase()} · {humanize(applicationStatus(app.status))}</MenuItem>
-                  ))}
+                <TextField {...field} select label="Is this about an application?" helperText={applications.isLoading ? 'Loading your applications…' : undefined}>
+                  <MenuItem value="">No, it's a general question</MenuItem>
+                  {(applications.data ?? []).map((app) => {
+                    const status = applicationStatus(app.status)
+                    return <MenuItem key={app.id} value={app.id}>WB-{app.id.slice(0, 8).toUpperCase()} ({APP_STATUS[status] ?? status})</MenuItem>
+                  })}
                 </TextField>
               )} />
               <Controller name="message" control={form.control} render={({ field, fieldState }) => (
-                <TextField {...field} label="How can we help?" multiline minRows={4} error={!!fieldState.error} helperText={fieldState.error?.message ?? `${field.value.trim().length}/${MESSAGE_MAX}`} />
+                <TextField {...field} label="Your question" multiline minRows={4} error={!!fieldState.error} helperText={fieldState.error?.message} />
               )} />
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 3 }}>
-            <Button color="secondary" onClick={() => setCreateOpen(false)} disabled={create.isPending}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={create.isPending}>{create.isPending ? 'Creating…' : 'Create ticket'}</Button>
+            <Button onClick={() => setCreateOpen(false)} disabled={create.isPending}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={create.isPending}>{create.isPending ? 'Sending…' : 'Send question'}</Button>
           </DialogActions>
         </Box>
       </Dialog>
-    </Container>
+    </>
   )
 }

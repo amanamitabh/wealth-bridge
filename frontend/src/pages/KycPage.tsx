@@ -1,22 +1,21 @@
-import { CloudUploadRounded, DownloadRounded, RefreshRounded } from '@mui/icons-material'
+import { InsertDriveFileOutlined, UploadFileRounded } from '@mui/icons-material'
 import {
   Alert,
   AlertTitle,
   Box,
   Button,
-  Card,
-  CardContent,
   Chip,
   CircularProgress,
-  Container,
   MenuItem,
   Stack,
   TextField,
   Typography,
 } from '@mui/material'
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client'
+import PageHeader from '../components/PageHeader'
+import { canvas, rule } from '../theme'
 
 type ApplicationSummary = {
   id: string
@@ -60,11 +59,31 @@ const normalizeEnum = (value: string | number, names: readonly string[]) => {
   return value
 }
 
-const displayStatus = (value: string | number) =>
-  normalizeEnum(value, statusNames).replace(/([A-Z])/g, ' $1').trim()
+// What each document state means to the customer.
+const DOCUMENT_STATUS: Record<string, string> = {
+  Pending: 'Uploading',
+  Quarantined: 'Security scan',
+  ScanPassed: 'Waiting for review',
+  Verified: 'Accepted',
+  Rejected: 'Not accepted',
+}
+const displayStatus = (value: string | number) => {
+  const status = normalizeEnum(value, statusNames)
+  return DOCUMENT_STATUS[status] ?? status
+}
 
-const displayDocumentType = (value: string | number) =>
-  normalizeEnum(value, documentTypeNames).replace(/([A-Z])/g, ' $1').trim()
+const DOCUMENT_TYPE: Record<string, string> = {
+  IdentityDocument: 'Photo ID',
+  ProofOfAddress: 'Proof of address',
+  IncomeProof: 'Proof of income',
+  Other: 'Other document',
+}
+const displayDocumentType = (value: string | number) => {
+  const type = normalizeEnum(value, documentTypeNames)
+  return DOCUMENT_TYPE[type] ?? type
+}
+
+const APPLICATION_STATUS: Record<string, string> = { Submitted: 'submitted', KycPending: 'checking your ID', InfoRequired: 'action needed' }
 
 // InfoRequired is listed first: those applications are blocked until the customer resubmits.
 const UPLOADABLE_STATUSES = ['InfoRequired', 'Submitted', 'KycPending'] as const
@@ -178,11 +197,11 @@ export default function KycPage() {
 
     const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png']
     if (!allowedTypes.includes(selectedFile.type)) {
-      setError('Only PDF, JPEG, and PNG files are allowed.')
+      setError('That file type isn\'t supported. Upload a PDF, JPEG or PNG.')
       return
     }
     if (selectedFile.size < 1 || selectedFile.size > 10 * 1024 * 1024) {
-      setError('The file must be greater than zero and no larger than 10 MB.')
+      setError('That file is empty or larger than 10 MB. Choose a smaller file.')
       return
     }
 
@@ -220,8 +239,8 @@ export default function KycPage() {
       const wasResubmission = selectedIsInfoRequired
       await apiFetch(`/api/applications/${applicationId}/documents/${initiated.id}/confirm`, { method: 'POST' })
       setSuccess(wasResubmission
-        ? 'Document uploaded. Your application has been sent back to our review team.'
-        : 'Document uploaded and security confirmation completed.')
+        ? 'Document uploaded. Your application is back with our review team.'
+        : 'Document uploaded. We\'ll let you know once it has been checked.')
       setSelectedFile(null)
       await loadDocuments(applicationId)
       await loadApplications()
@@ -231,7 +250,7 @@ export default function KycPage() {
         await loadDocuments(applicationId)
       }
       if (caught instanceof TypeError) {
-        setError('Secure upload could not reach S3. Check the browser network/CORS configuration and confirm you are using localhost:5173.')
+        setError('The upload couldn\'t reach our document store. Check your connection and try again.')
       } else {
         setError(caught instanceof Error ? caught.message : 'Document upload failed.')
       }
@@ -250,90 +269,99 @@ export default function KycPage() {
     }
   }
 
-  if (loading) return <Box sx={{ minHeight: 520, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
+  if (loading) return <Box sx={{ minHeight: 320, display: 'grid', placeItems: 'center' }}><CircularProgress size={28} color="secondary" /></Box>
+
+  const fileSize = (bytes: number | null | undefined) => (bytes ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString()} KB` : '')
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2, mb: 4 }}>
-        <Box>
-          <Typography component="h1" variant="h3" sx={{ fontWeight: 800, mb: 0.5 }}>KYC documents</Typography>
-          <Typography sx={{ color: 'text.secondary' }}>Upload identity and supporting documents securely.</Typography>
-        </Box>
-        <Button startIcon={<RefreshRounded />} variant="outlined" onClick={async () => { await loadApplications(); await loadDocuments(applicationId) }}>Refresh</Button>
-      </Box>
+    <>
+      <PageHeader title="Identity documents" description="We need a photo ID and proof of address for each application. Files are stored privately and only our compliance team can open them." />
 
       {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-      {success && <Alert severity="success" sx={{ mb: 3 }}>{success}</Alert>}
+      {success && <Alert severity="success" sx={{ mb: 3 }} onClose={() => setSuccess('')}>{success}</Alert>}
 
       {uploadableApplications.length === 0 ? (
-        <Card><CardContent sx={{ p: 4 }}><Typography variant="h6" sx={{ fontWeight: 800 }}>No application is ready for document upload</Typography><Typography sx={{ color: 'text.secondary', mt: 1 }}>Documents can be uploaded once an application is submitted, or when our review team asks for more information.</Typography></CardContent></Card>
+        <Box sx={{ border: `1px dashed ${rule}`, borderRadius: 3, p: { xs: 3, md: 5 }, maxWidth: 560 }}>
+          <Typography variant="h3">Nothing to upload yet</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1, mb: 2.5 }}>You can add documents once you've sent an application for review, or when our team asks you for something.</Typography>
+          <Button component={RouterLink} to="/applications" variant="outlined">Go to applications</Button>
+        </Box>
       ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(260px, .65fr) minmax(420px, 1.35fr)' }, gap: 3 }}>
-          <Card sx={{ alignSelf: 'start' }}>
-            <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Upload document</Typography>
-              {selectedIsInfoRequired && (
-                <Alert severity="info" sx={{ mb: 2 }}>
-                  <AlertTitle>More information needed</AlertTitle>
-                  {infoRequiredReason ?? 'Our review team needs more information.'} Uploading a new document sends your application back for review.
-                </Alert>
-              )}
-              <Box component="form" onSubmit={uploadDocument}>
-                <Stack spacing={2}>
-                  <TextField label="Application" select value={applicationId} onChange={(event) => setApplicationId(event.target.value)}>
-                    {uploadableApplications.map((application) => (
-                      <MenuItem key={application.id} value={application.id}>
-                        {application.id.slice(0, 8).toUpperCase()} · {normalizeEnum(application.status, applicationStatusNames).replace(/([A-Z])/g, ' $1').trim()}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField label="Document type" select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
-                    <MenuItem value="IdentityDocument">Identity document</MenuItem>
-                    <MenuItem value="ProofOfAddress">Proof of address</MenuItem>
-                    <MenuItem value="IncomeProof">Income proof</MenuItem>
-                    <MenuItem value="Other">Other</MenuItem>
-                  </TextField>
-                  <Button component="label" variant="outlined" startIcon={<CloudUploadRounded />} sx={{ minHeight: 56 }}>
-                    {selectedFile ? selectedFile.name : 'Choose PDF, JPEG, or PNG'}
-                    <input type="file" hidden accept="application/pdf,image/jpeg,image/png" onChange={handleFile} />
-                  </Button>
-                  <Typography sx={{ color: 'text.secondary', fontSize: '0.82rem' }}>Maximum file size: 10 MB</Typography>
-                  <Button type="submit" variant="contained" disabled={uploading || !selectedFile} startIcon={uploading ? <CircularProgress size={18} color="inherit" /> : <CloudUploadRounded />}>
-                    {uploading ? 'Uploading…' : selectedIsInfoRequired ? 'Upload and resubmit' : 'Upload securely'}
-                  </Button>
-                </Stack>
-              </Box>
-            </CardContent>
-          </Card>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '340px 1fr' }, gap: { xs: 4, md: 6 }, alignItems: 'start' }}>
+          <Box component="section" aria-labelledby="upload-heading" sx={{ backgroundColor: canvas, border: `1px solid ${rule}`, borderRadius: 3, p: 3 }}>
+            <Typography id="upload-heading" component="h2" variant="h3" sx={{ mb: 2 }}>Add a document</Typography>
+            {selectedIsInfoRequired && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                <AlertTitle>Requested by our review team</AlertTitle>
+                {infoRequiredReason ?? 'Our review team needs more information.'} Uploading a document sends your application back to them.
+              </Alert>
+            )}
+            <Box component="form" onSubmit={uploadDocument}>
+              <Stack spacing={2}>
+                <TextField label="Application" select value={applicationId} onChange={(event) => setApplicationId(event.target.value)}>
+                    {uploadableApplications.map((application) => {
+                      const status = normalizeEnum(application.status, applicationStatusNames)
+                      return (
+                        <MenuItem key={application.id} value={application.id}>
+                          WB-{application.id.slice(0, 8).toUpperCase()} ({APPLICATION_STATUS[status] ?? status})
+                        </MenuItem>
+                      )
+                    })}
+                </TextField>
+                <TextField label="What is it?" select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
+                  <MenuItem value="IdentityDocument">Photo ID (passport or driving licence)</MenuItem>
+                  <MenuItem value="ProofOfAddress">Proof of address</MenuItem>
+                  <MenuItem value="IncomeProof">Proof of income</MenuItem>
+                  <MenuItem value="Other">Something else</MenuItem>
+                </TextField>
+                <Box
+                  component="label"
+                  sx={{
+                    position: 'relative', display: 'flex', alignItems: 'center', gap: 1.5, p: 2, borderRadius: 2, cursor: 'pointer', backgroundColor: '#FFFFFF',
+                    border: `1.5px dashed ${selectedFile ? '#252525' : '#C9C8C2'}`,
+                    '&:hover': { borderColor: '#252525' },
+                    '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+                  }}
+                >
+                  <UploadFileRounded sx={{ color: selectedFile ? 'primary.main' : 'text.secondary' }} />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedFile ? selectedFile.name : 'Choose a file'}</Typography>
+                    <Typography variant="body2" color="text.secondary">{selectedFile ? fileSize(selectedFile.size) : 'PDF, JPEG or PNG, up to 10 MB'}</Typography>
+                  </Box>
+                  <Box component="input" type="file" accept="application/pdf,image/jpeg,image/png" onChange={handleFile} sx={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }} />
+                </Box>
+                <Button type="submit" variant="contained" disabled={uploading || !selectedFile} startIcon={uploading ? <CircularProgress size={16} color="inherit" /> : undefined}>
+                  {uploading ? 'Uploading…' : selectedIsInfoRequired ? 'Upload and send back for review' : 'Upload document'}
+                </Button>
+              </Stack>
+            </Box>
+          </Box>
 
-          <Card sx={{ minHeight: 360 }}>
-            <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-              <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Uploaded documents</Typography>
-              {documents.length === 0 ? (
-                <Typography sx={{ color: 'text.secondary' }}>No documents have been uploaded for this application.</Typography>
-              ) : (
-                <Stack spacing={1.5}>
-                  {documents.map((document) => (
-                    <Card key={document.id} variant="outlined">
-                      <CardContent sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
-                        <Box>
-                          <Typography sx={{ fontWeight: 800 }}>{document.fileName}</Typography>
-                          <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>{displayDocumentType(document.documentType)} · {document.sizeBytes ? `${Math.max(1, Math.round(document.sizeBytes / 1024))} KB` : 'Size pending'}</Typography>
-                          {document.rejectionReason && <Typography sx={{ color: 'error.main', mt: 0.75 }}>{document.rejectionReason}</Typography>}
-                        </Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Chip label={displayStatus(document.status)} color={documentStatusColor(document.status)} size="small" />
-                          <Button size="small" startIcon={<DownloadRounded />} onClick={() => downloadDocument(document.id)}>Open</Button>
-                        </Box>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </Stack>
-              )}
-            </CardContent>
-          </Card>
+          <Box component="section" aria-labelledby="documents-heading">
+            <Typography id="documents-heading" component="h2" variant="h3" sx={{ mb: 1 }}>Uploaded for WB-{applicationId.slice(0, 8).toUpperCase()}</Typography>
+            {documents.length === 0 ? (
+              <Typography color="text.secondary" sx={{ py: 2 }}>Nothing uploaded for this application yet.</Typography>
+            ) : (
+              <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {documents.map((document) => (
+                  <Box component="li" key={document.id} sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 1.75, alignItems: 'center', py: 2, borderBottom: `1px solid ${rule}` }}>
+                    <InsertDriveFileOutlined sx={{ color: 'text.secondary' }} />
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{document.fileName}</Typography>
+                      <Typography variant="body2" color="text.secondary">{displayDocumentType(document.documentType)}{document.sizeBytes ? `, ${fileSize(document.sizeBytes)}` : ''}</Typography>
+                      {document.rejectionReason && <Typography variant="body2" color="error.main" sx={{ mt: 0.5 }}>{document.rejectionReason}</Typography>}
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Chip label={displayStatus(document.status)} color={documentStatusColor(document.status)} size="small" />
+                      <Button size="small" onClick={() => downloadDocument(document.id)}>View</Button>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
         </Box>
       )}
-    </Container>
+    </>
   )
 }

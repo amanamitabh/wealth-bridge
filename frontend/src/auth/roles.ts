@@ -11,6 +11,6 @@ export function homePathFor(user: MeResponse | null) {
   if (!user) return '/login'
   if (hasAnyRole(user, ['Reviewer'])) return '/review'
   if (hasAnyRole(user, ['Agent'])) return '/agent'
-  if (hasAnyRole(user, ['Customer'])) return '/dashboard'
+  if (hasAnyRole(user, ['Customer'])) return '/applications'
   return '/unauthorized'
 }

@@ -24,35 +24,35 @@ const sentimentColor = (label: SentimentLabel) =>
 /** Conversation view. All text is rendered as plain text (no HTML), including anything typed by customers. */
 export default function MessageThread({ messages, viewer, currentUserId, sentiment }: Props) {
   const authorName = (message: ThreadMessage) => {
-    if (viewer === 'customer') return message.authorRole === 'Customer' ? 'You' : 'WealthBridge Support'
+    if (viewer === 'customer') return message.authorRole === 'Customer' ? 'You' : 'WealthBridge support'
     if (message.authorRole === 'Customer') return 'Customer'
-    return message.authorUserId && message.authorUserId === currentUserId ? 'You (agent)' : 'Agent'
+    return message.authorUserId && message.authorUserId === currentUserId ? 'You' : 'Another agent'
   }
   const isOwn = (message: ThreadMessage) => (viewer === 'customer') === (message.authorRole === 'Customer')
 
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={2}>
       {messages.map((message) => {
         const own = isOwn(message)
         const mood = sentiment?.get(message.id)
         return (
-          <Box key={message.id} sx={{ display: 'flex', justifyContent: own ? 'flex-end' : 'flex-start' }}>
+          <Box key={message.id} sx={{ display: 'flex', flexDirection: 'column', alignItems: own ? 'flex-end' : 'flex-start' }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 0.5, px: 0.5 }}>
+              <Typography variant="body2" sx={{ fontWeight: 650 }}>{authorName(message)}</Typography>
+              <Typography variant="caption">{formatDateTime(message.createdAtUtc)}</Typography>
+            </Box>
             <Box sx={{
-              maxWidth: '85%',
+              maxWidth: { xs: '92%', sm: '78%' },
               px: 2,
               py: 1.5,
-              borderRadius: 2.5,
-              border: '1px solid',
-              borderColor: own ? 'rgba(255,90,31,.25)' : '#ECECE8',
-              backgroundColor: own ? 'rgba(255,90,31,.06)' : 'white',
+              borderRadius: 3,
+              ...(own
+                ? { backgroundColor: '#252525', color: '#FFFFFF', borderBottomRightRadius: 6 }
+                : { backgroundColor: '#F1F0EC', borderBottomLeftRadius: 6 }),
             }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
-                <Typography variant="body2" sx={{ fontWeight: 800 }}>{authorName(message)}</Typography>
-                <Typography variant="caption" color="text.secondary">{formatDateTime(message.createdAtUtc)}</Typography>
-                {mood && <Chip size="small" variant="outlined" color={sentimentColor(mood.label)} label={`${mood.label} ${mood.score.toFixed(2)}`} />}
-              </Box>
               <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{message.body}</Typography>
             </Box>
+            {mood && <Chip size="small" color={sentimentColor(mood.label)} label={`${mood.label} (${mood.score.toFixed(2)})`} sx={{ mt: 0.75 }} />}
           </Box>
         )
       })}

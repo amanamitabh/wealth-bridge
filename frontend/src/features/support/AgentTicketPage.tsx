@@ -1,7 +1,7 @@
-import { ArrowBackRounded, CheckCircleRounded, PriorityHighRounded, SendRounded } from '@mui/icons-material'
+import { PriorityHighRounded } from '@mui/icons-material'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  Divider, Stack, TextField, Typography,
+  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Stack, TextField, Typography,
 } from '@mui/material'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -12,6 +12,8 @@ import {
   agentSupportApi, ESCALATION_REASON_MAX, MESSAGE_MAX, ticketStatusColor, ticketStatusLabel, type NextBestAction,
 } from '../../api/support'
 import { useAuth } from '../../auth/AuthContext'
+import Panel from '../../components/Panel'
+import { rule } from '../../theme'
 import AgentLayout from './AgentLayout'
 import AssistPanel from './AssistPanel'
 import MessageThread from './MessageThread'
@@ -140,50 +142,53 @@ function AgentTicketWorkspace({ id }: { id: string }) {
   return (
     <AgentLayout
       title={t.subject}
-      subtitle={<>Customer {t.customerEmail ?? t.customerUserId.slice(0, 8)} · opened {formatDateTime(t.createdAtUtc)}</>}
-      actions={<Button component={RouterLink} to="/agent" startIcon={<ArrowBackRounded />}>Queue</Button>}
+      subtitle={<>From {t.customerEmail ?? `customer ${t.customerUserId.slice(0, 8).toUpperCase()}`}, opened {formatDateTime(t.createdAtUtc)}</>}
+      back={{ to: '/agent', label: 'All tickets' }}
     >
       {notice && <Alert severity={notice.severity} sx={{ mb: 2 }} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 380px' }, gap: 3, alignItems: 'start' }}>
-        <Card>
-          <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 360px' }, gap: { xs: 4, md: 5 }, alignItems: 'start' }}>
+        <Box component="section" aria-label="Conversation">
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mb: 3 }}>
               <Chip label={ticketStatusLabel(t.status, 'agent')} color={ticketStatusColor(t.status, 'agent')} />
               {t.isEscalated && <Chip color="error" icon={<PriorityHighRounded />} label="Escalated" />}
-              {t.application && <Chip variant="outlined" label={`Application ${t.application.id.slice(0, 8)} · ${humanize(t.application.status)}`} />}
+              {t.application && (
+                <Typography variant="body2" color="text.secondary">
+                  About application WB-{t.application.id.slice(0, 8).toUpperCase()}, {humanize(t.application.status).toLowerCase()}
+                </Typography>
+              )}
             </Box>
-            {t.isEscalated && t.escalationReason && <Alert severity="error" sx={{ mb: 2 }}>Escalation reason: {t.escalationReason}</Alert>}
+            {t.isEscalated && t.escalationReason && <Alert severity="error" sx={{ mb: 3 }}>Escalated because: {t.escalationReason}</Alert>}
 
             <MessageThread messages={t.messages} viewer="agent" currentUserId={user?.userId} sentiment={sentimentByMessage} />
 
-            <Divider sx={{ my: 3 }} />
+            <Box sx={{ mt: 3, pt: 3, borderTop: `1px solid ${rule}` }}>
             {resolved ? (
-              <Alert severity="success">This ticket is resolved. It reopens automatically if the customer replies.</Alert>
+              <Typography color="text.secondary">Resolved. It reopens on its own if the customer replies.</Typography>
             ) : (
               <>
                 <TextField
-                  label="Reply to customer"
+                  label="Your reply"
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
                   multiline
                   minRows={5}
                   fullWidth
                   error={replyLength > MESSAGE_MAX}
-                  helperText={`${replyLength}/${MESSAGE_MAX} · Replace any [PLACEHOLDER] text before sending.`}
+                  helperText={replyLength > MESSAGE_MAX ? `Too long by ${(replyLength - MESSAGE_MAX).toLocaleString()} characters.` : reply.includes('[') ? 'Fill in anything in [SQUARE BRACKETS] before you send.' : ' '}
                 />
                 <Box sx={{ display: 'flex', gap: 1, mt: 1.5, flexWrap: 'wrap' }}>
-                  <Button variant="contained" endIcon={<SendRounded />} disabled={!replyLength || replyLength > MESSAGE_MAX || send.isPending} onClick={() => send.mutate()}>
+                  <Button variant="contained" disabled={!replyLength || replyLength > MESSAGE_MAX || send.isPending} onClick={() => send.mutate()}>
                     {send.isPending ? 'Sending…' : 'Send reply'}
                   </Button>
-                  {reply && <Button color="secondary" onClick={() => setReply('')}>Clear</Button>}
+                  {reply && <Button onClick={() => setReply('')}>Clear</Button>}
                 </Box>
               </>
             )}
-          </CardContent>
-        </Card>
+            </Box>
+        </Box>
 
-        <Stack spacing={3}>
+        <Stack spacing={2}>
           <AssistPanel
             result={assist.data}
             loading={assist.isPending}
@@ -196,29 +201,26 @@ function AgentTicketWorkspace({ id }: { id: string }) {
             onUseDraft={setReply}
             onAction={onAction}
           />
-          <Card>
-            <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Ticket actions</Typography>
+          <Panel title="This ticket" variant="side">
               <Stack spacing={1}>
-                <Button variant="outlined" color="error" startIcon={<PriorityHighRounded />} disabled={resolved || t.isEscalated}
+                <Button variant="outlined" disabled={resolved} onClick={() => setResolveOpen(true)}>
+                  {resolved ? 'Resolved' : 'Mark as resolved'}
+                </Button>
+                <Button variant="outlined" color="error" disabled={resolved || t.isEscalated}
                   onClick={() => { setEscalationReason(''); setEscalateOpen(true) }}>
                   {t.isEscalated ? 'Already escalated' : 'Escalate'}
                 </Button>
-                <Button variant="outlined" color="success" startIcon={<CheckCircleRounded />} disabled={resolved} onClick={() => setResolveOpen(true)}>
-                  {resolved ? 'Resolved' : 'Mark as resolved'}
-                </Button>
               </Stack>
-            </CardContent>
-          </Card>
+          </Panel>
         </Stack>
       </Box>
 
       <Dialog open={escalateOpen} onClose={escalate.isPending ? undefined : () => setEscalateOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ fontWeight: 800 }}>Escalate ticket</DialogTitle>
+        <DialogTitle>Escalate this ticket</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary" sx={{ mb: 2 }}>Escalated tickets are flagged and shown first in the queue. The customer does not see this.</Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>Escalated tickets are flagged in the queue for a senior colleague. The customer doesn't see this.</Typography>
           <TextField
-            label="Reason (internal, optional)"
+            label="Why? (only your team sees this)"
             value={escalationReason}
             onChange={(e) => setEscalationReason(e.target.value)}
             multiline
@@ -229,7 +231,7 @@ function AgentTicketWorkspace({ id }: { id: string }) {
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="secondary" onClick={() => setEscalateOpen(false)} disabled={escalate.isPending}>Cancel</Button>
+          <Button onClick={() => setEscalateOpen(false)} disabled={escalate.isPending}>Cancel</Button>
           <Button color="error" variant="contained" disabled={escalate.isPending || escalationReason.trim().length > ESCALATION_REASON_MAX} onClick={() => escalate.mutate()}>
             {escalate.isPending ? 'Escalating…' : 'Escalate'}
           </Button>
@@ -237,14 +239,14 @@ function AgentTicketWorkspace({ id }: { id: string }) {
       </Dialog>
 
       <Dialog open={resolveOpen} onClose={resolve.isPending ? undefined : () => setResolveOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 800 }}>Resolve ticket?</DialogTitle>
+        <DialogTitle>Mark as resolved?</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">The customer is notified by email. If they reply, the ticket reopens.</Typography>
+          <Typography color="text.secondary">We'll email the customer to say it's resolved. If they reply, the ticket reopens.</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="secondary" onClick={() => setResolveOpen(false)} disabled={resolve.isPending}>Cancel</Button>
-          <Button color="success" variant="contained" disabled={resolve.isPending} onClick={() => resolve.mutate()}>
-            {resolve.isPending ? 'Resolving…' : 'Resolve'}
+          <Button onClick={() => setResolveOpen(false)} disabled={resolve.isPending}>Cancel</Button>
+          <Button variant="contained" disabled={resolve.isPending} onClick={() => resolve.mutate()}>
+            {resolve.isPending ? 'Resolving…' : 'Mark as resolved'}
           </Button>
         </DialogActions>
       </Dialog>

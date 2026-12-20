@@ -1,9 +1,8 @@
-import { AccountCircleRounded, SupportAgentRounded, DescriptionRounded, LogoutRounded, PersonRounded, SecurityRounded } from '@mui/icons-material'
-import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Container, TextField, Typography } from '@mui/material'
-import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { apiFetch } from '../api/client'
-import { useAuth } from '../auth/AuthContext'
+import PageHeader from '../components/PageHeader'
+import { rule } from '../theme'
 
 type Profile = {
   userId: string
@@ -23,8 +22,6 @@ type Profile = {
 }
 
 export default function DashboardPage() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -64,7 +61,7 @@ export default function DashboardPage() {
     try {
       const saved = await apiFetch<Profile>('/api/profile', { method: 'PUT', body: JSON.stringify(body) })
       setProfile(saved)
-      setSuccess('Profile saved successfully.')
+      setSuccess('Your details are saved.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to save profile.')
     } finally {
@@ -72,62 +69,53 @@ export default function DashboardPage() {
     }
   }
 
-  const signOut = async () => {
-    await logout()
-    navigate('/')
-  }
+  if (loading) return <Box sx={{ minHeight: 320, display: 'grid', placeItems: 'center' }}><CircularProgress size={28} color="secondary" /></Box>
 
-  if (loading) return <Box sx={{ minHeight: 520, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
+  const field = (name: keyof Profile, label: string, extra?: object) => (
+    <TextField name={name} label={label} defaultValue={profile?.[name] ?? ''} fullWidth {...extra} />
+  )
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-      <Box sx={{ display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 2, mb: 4, flexDirection: { xs: 'column', sm: 'row' } }}>
-        <Box>
-          <Typography component="h1" variant="h3" sx={{ fontWeight: 800, mb: 0.5 }}>Customer dashboard</Typography>
-          <Typography sx={{ color: 'text.secondary' }}>{user?.email}</Typography>
+    <>
+      <PageHeader title="Your details" description="We use these to check your identity and contact you about your applications. Keep them current." />
+      {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      <Box component="form" onSubmit={updateProfile} sx={{ maxWidth: 880 }}>
+        <FormSection title="About you" hint="As shown on your photo ID.">
+          {field('firstName', 'First name')}
+          {field('lastName', 'Last name')}
+          {field('dateOfBirth', 'Date of birth', { type: 'date', slotProps: { inputLabel: { shrink: true } } })}
+          {field('phoneNumber', 'Phone number', { type: 'tel', autoComplete: 'tel' })}
+        </FormSection>
+        <FormSection title="Home address" hint="Must match your proof of address.">
+          <Box sx={{ gridColumn: '1 / -1' }}>{field('addressLine1', 'Address line 1', { autoComplete: 'address-line1' })}</Box>
+          <Box sx={{ gridColumn: '1 / -1' }}>{field('addressLine2', 'Address line 2 (optional)', { autoComplete: 'address-line2' })}</Box>
+          {field('city', 'Town or city', { autoComplete: 'address-level2' })}
+          {field('region', 'County, state or region', { autoComplete: 'address-level1' })}
+          {field('postalCode', 'Postcode', { autoComplete: 'postal-code' })}
+          {field('country', 'Country', { autoComplete: 'country-name' })}
+        </FormSection>
+        <FormSection title="Work and income" hint="Some products have a minimum annual income.">
+          {field('employerName', 'Employer')}
+          {field('jobTitle', 'Job title')}
+          {field('annualIncome', 'Annual income before tax', { type: 'number', slotProps: { htmlInput: { min: 0, step: 1000 } } })}
+        </FormSection>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, pt: 3, flexWrap: 'wrap' }}>
+          <Button type="submit" variant="contained" size="large" disabled={saving}>{saving ? 'Saving…' : 'Save details'}</Button>
+          {success && <Typography role="status" color="success.main" sx={{ fontWeight: 600 }}>{success}</Typography>}
         </Box>
-        <Button startIcon={<LogoutRounded />} variant="outlined" color="secondary" onClick={signOut}>Sign out</Button>
       </Box>
+    </>
+  )
+}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '230px 1fr' }, gap: 3 }}>
-        <Card sx={{ alignSelf: 'start' }}>
-          <CardContent>
-            <Chip icon={<SecurityRounded />} label="Customer account" color="primary" sx={{ mb: 2 }} />
-            <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>Your workspace</Typography>
-            <Button fullWidth startIcon={<PersonRounded />} sx={{ justifyContent: 'flex-start', background: 'rgba(255,90,31,.08)' }}>Profile</Button>
-            <Button fullWidth startIcon={<DescriptionRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} onClick={() => navigate('/applications')}>Applications</Button>
-            <Button fullWidth startIcon={<AccountCircleRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} onClick={() => navigate('/kyc')}>KYC documents</Button>
-            <Button fullWidth startIcon={<SupportAgentRounded />} sx={{ justifyContent: 'flex-start', mt: 1 }} onClick={() => navigate('/support')}>Support</Button>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-            <Typography variant="h5" sx={{ fontWeight: 800, mb: 0.5 }}>Personal profile</Typography>
-            <Typography sx={{ color: 'text.secondary', mb: 3 }}>Keep your contact and employment details up to date.</Typography>
-            {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-            {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
-            <Box component="form" onSubmit={updateProfile}>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                <TextField name="firstName" label="First name" defaultValue={profile?.firstName ?? ''} />
-                <TextField name="lastName" label="Last name" defaultValue={profile?.lastName ?? ''} />
-                <TextField name="dateOfBirth" label="Date of birth" type="date" defaultValue={profile?.dateOfBirth ?? ''} slotProps={{ inputLabel: { shrink: true } }} />
-                <TextField name="phoneNumber" label="Phone number" defaultValue={profile?.phoneNumber ?? ''} />
-                <TextField name="addressLine1" label="Address line 1" defaultValue={profile?.addressLine1 ?? ''} />
-                <TextField name="addressLine2" label="Address line 2" defaultValue={profile?.addressLine2 ?? ''} />
-                <TextField name="city" label="City" defaultValue={profile?.city ?? ''} />
-                <TextField name="region" label="State / region" defaultValue={profile?.region ?? ''} />
-                <TextField name="postalCode" label="Postal code" defaultValue={profile?.postalCode ?? ''} />
-                <TextField name="country" label="Country" defaultValue={profile?.country ?? ''} />
-                <TextField name="employerName" label="Employer" defaultValue={profile?.employerName ?? ''} />
-                <TextField name="jobTitle" label="Job title" defaultValue={profile?.jobTitle ?? ''} />
-                <TextField name="annualIncome" label="Annual income" type="number" defaultValue={profile?.annualIncome ?? ''} />
-              </Box>
-              <Button type="submit" variant="contained" size="large" disabled={saving} sx={{ mt: 3 }}>{saving ? 'Saving…' : 'Save profile'}</Button>
-            </Box>
-          </CardContent>
-        </Card>
+function FormSection({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <Box component="section" sx={{ py: 3.5, borderTop: `1px solid ${rule}`, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '220px 1fr' }, gap: { xs: 2, md: 4 } }}>
+      <Box>
+        <Typography component="h2" variant="h3">{title}</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{hint}</Typography>
       </Box>
-    </Container>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, alignContent: 'start' }}>{children}</Box>
+    </Box>
   )
 }

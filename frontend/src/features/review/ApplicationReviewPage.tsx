@@ -1,17 +1,18 @@
-import { ArrowBackRounded, GavelRounded, PlayArrowRounded } from '@mui/icons-material'
-import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link as RouterLink, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../api/client'
 import { reviewerApi, type ReviewDecision } from '../../api/reviewer'
 import { applicationStatus, applicationStatusColor, documentStatus, formatDateTime, humanize } from '../../api/status'
+import Panel from '../../components/Panel'
+import Timeline from '../../components/Timeline'
 import DecisionDialog from './DecisionDialog'
 import KycDocumentsPanel from './KycDocumentsPanel'
 import ReviewLayout from './ReviewLayout'
 import { reviewKeys, shortId, useDocumentQueue, useProductNames, useReviewApplication } from './queries'
 
-const CONFLICT_MESSAGE = 'This application changed since you opened it. The latest state has been loaded; please check it and try again.'
+const CONFLICT_MESSAGE = 'This application changed since you opened it. The latest state has been loaded; check it and try again.'
 
 function parseFormData(raw: unknown): Array<[string, string]> {
   try {
@@ -101,22 +102,18 @@ export default function ApplicationReviewPage() {
   return (
     <ReviewLayout
       title={productName(app.productId)}
-      subtitle={`Application ${shortId(app.id)} · Customer ${shortId(app.customerUserId)}`}
-      actions={<Button component={RouterLink} to="/review" startIcon={<ArrowBackRounded />}>Queue</Button>}
+      subtitle={`Application WB-${shortId(app.id).toUpperCase()}, opened ${formatDateTime(app.createdAtUtc)}`}
+      back={{ to: '/review', label: 'All applications' }}
+      actions={<Chip label={humanize(status)} color={applicationStatusColor(app.status)} />}
     >
       {actionError && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setActionError('')}>{actionError}</Alert>}
       {notice && <Alert severity={notice.severity} sx={{ mb: 2 }} onClose={() => setNotice(null)}>{notice.text}</Alert>}
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 360px' }, gap: 3, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 340px' }, gap: { xs: 4, md: 5 }, alignItems: 'start' }}>
         <Stack spacing={3}>
-          <Card>
-            <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                <Typography variant="h6" sx={{ fontWeight: 800 }}>Application details</Typography>
-                <Chip label={humanize(status)} color={applicationStatusColor(app.status)} />
-              </Box>
-              <Box sx={{ display: 'grid', gridTemplateColumns: '160px 1fr', rowGap: 1, columnGap: 2 }}>
-                <Typography color="text.secondary">Created</Typography><Typography>{formatDateTime(app.createdAtUtc)}</Typography>
+          <Panel title="Application details">
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '180px 1fr' }, rowGap: 1, columnGap: 2 }}>
+                <Typography color="text.secondary">Customer</Typography><Typography>{shortId(app.customerUserId).toUpperCase()}</Typography>
                 <Typography color="text.secondary">Last updated</Typography><Typography>{formatDateTime(app.updatedAtUtc)}</Typography>
                 {formData.map(([label, value]) => (
                   <Box key={label} sx={{ display: 'contents' }}>
@@ -125,51 +122,40 @@ export default function ApplicationReviewPage() {
                   </Box>
                 ))}
               </Box>
-              {formData.length === 0 && <Typography color="text.secondary" sx={{ mt: 2 }}>No additional form data was provided.</Typography>}
-            </CardContent>
-          </Card>
+              {formData.length === 0 && <Typography color="text.secondary" sx={{ mt: 2 }}>The customer didn't add anything else.</Typography>}
+          </Panel>
 
-          <Card>
-            <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-              <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Timeline</Typography>
-              <Stack divider={<Divider flexItem />} spacing={1.5}>
-                {app.timeline.map((entry, index) => (
-                  <Box key={`${entry.createdAtUtc}-${index}`}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
-                      <Chip size="small" label={humanize(applicationStatus(entry.status))} color={applicationStatusColor(entry.status)} />
-                      <Typography variant="body2" color="text.secondary">{formatDateTime(entry.createdAtUtc)}</Typography>
-                    </Box>
-                    {entry.reason && <Typography variant="body2" sx={{ mt: 0.75 }}>{entry.reason}</Typography>}
-                  </Box>
-                ))}
-              </Stack>
-            </CardContent>
-          </Card>
+          <Panel title="History">
+            <Timeline items={app.timeline.map((entry, index) => ({
+              key: `${entry.createdAtUtc}-${index}`,
+              title: humanize(applicationStatus(entry.status)),
+              detail: entry.reason ?? undefined,
+              when: formatDateTime(entry.createdAtUtc),
+              tone: applicationStatus(entry.status) === 'Rejected' ? 'error' as const : undefined,
+            }))} />
+          </Panel>
         </Stack>
 
-        <Stack spacing={3}>
-          <Card>
-            <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>Review actions</Typography>
+        <Stack spacing={2}>
+          <Panel title="Next step" variant="side">
               {(status === 'Submitted' || status === 'KycPending') && (
                 <>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                    Verifying a KYC document also moves the application to Under Review. Start the review directly to reject documents or decide without them.
+                    Verifying a document moves the application into review automatically. Start the review yourself if you need to reject a document or decide without one.
                   </Typography>
-                  <Button fullWidth variant="contained" startIcon={<PlayArrowRounded />} disabled={startReview.isPending} onClick={() => startReview.mutate()}>
+                  <Button fullWidth variant="contained" disabled={startReview.isPending} onClick={() => startReview.mutate()}>
                     {startReview.isPending ? 'Starting…' : 'Start review'}
                   </Button>
                 </>
               )}
               {status === 'UnderReview' && (
-                <Button fullWidth variant="contained" startIcon={<GavelRounded />} onClick={() => { decide.reset(); setDecisionOpen(true) }}>
+                <Button fullWidth variant="contained" onClick={() => { decide.reset(); setDecisionOpen(true) }}>
                   Record decision
                 </Button>
               )}
-              {status === 'InfoRequired' && <Alert severity="info">Waiting for the customer to provide more information.</Alert>}
-              {(status === 'Approved' || status === 'Rejected') && <Alert severity={status === 'Approved' ? 'success' : 'error'}>This application has been {status.toLowerCase()}. No further actions.</Alert>}
-            </CardContent>
-          </Card>
+              {status === 'InfoRequired' && <Typography variant="body2" color="text.secondary">Waiting for the customer to send what you asked for. It comes back to this queue when they do.</Typography>}
+              {(status === 'Approved' || status === 'Rejected') && <Typography variant="body2" color="text.secondary">This application was {status === 'Approved' ? 'approved' : 'rejected'}. There's nothing left to do.</Typography>}
+          </Panel>
           <KycDocumentsPanel
             documents={appDocuments}
             applicationStatus={status}

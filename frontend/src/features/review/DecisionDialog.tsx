@@ -42,7 +42,7 @@ export default function DecisionDialog({ open, submitting, error, warnings, onCl
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="sm">
       <Typography component="form" onSubmit={handleSubmit((v) => onSubmit(v.decision, v.reason || null))} noValidate>
-        <DialogTitle sx={{ fontWeight: 800 }}>Record decision</DialogTitle>
+        <DialogTitle>Decide on this application</DialogTitle>
         <DialogContent>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           {decision === 'Approved' && warnings.map((w) => <Alert key={w} severity="warning" sx={{ mb: 2 }}>{w}</Alert>)}
@@ -52,7 +52,7 @@ export default function DecisionDialog({ open, submitting, error, warnings, onCl
             render={({ field }) => (
               <RadioGroup {...field}>
                 <FormControlLabel value="Approved" control={<Radio />} label="Approve" />
-                <FormControlLabel value="InfoRequired" control={<Radio />} label="Request more information" />
+                <FormControlLabel value="InfoRequired" control={<Radio />} label="Ask the customer for more" />
                 <FormControlLabel value="Rejected" control={<Radio color="error" />} label="Reject" />
               </RadioGroup>
             )}
@@ -63,7 +63,7 @@ export default function DecisionDialog({ open, submitting, error, warnings, onCl
             render={({ field }) => (
               <TextField
                 {...field}
-                label={decision === 'Approved' ? 'Note (optional)' : 'Reason (sent to the customer)'}
+                label={decision === 'Approved' ? 'Note for the customer (optional)' : 'What to tell the customer'}
                 multiline
                 minRows={3}
                 fullWidth
@@ -75,9 +75,9 @@ export default function DecisionDialog({ open, submitting, error, warnings, onCl
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose} disabled={submitting} color="secondary">Cancel</Button>
+          <Button onClick={onClose} disabled={submitting}>Cancel</Button>
           <Button type="submit" variant="contained" color={decision === 'Rejected' ? 'error' : 'primary'} disabled={submitting}>
-            {submitting ? 'Saving…' : 'Confirm decision'}
+            {submitting ? 'Saving…' : decision === 'Approved' ? 'Approve' : decision === 'Rejected' ? 'Reject' : 'Send request'}
           </Button>
         </DialogActions>
       </Typography>

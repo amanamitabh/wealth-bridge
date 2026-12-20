@@ -1,5 +1,4 @@
-import { CheckCircleRounded, CancelRounded, VisibilityRounded } from '@mui/icons-material'
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Tooltip } from '@mui/material'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Tooltip, Typography } from '@mui/material'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, errorMessage } from '../../api/client'
@@ -93,7 +92,7 @@ export default function KycDocumentActions({ document, applicationStatus, onMess
 
   const submitReject = () => {
     const trimmed = reason.trim()
-    if (!trimmed) return setReasonError('A rejection reason is required.')
+    if (!trimmed) return setReasonError('Tell the customer why, so they know what to upload instead.')
     if (trimmed.length > 500) return setReasonError('Keep the reason under 500 characters.')
     reject.mutate(trimmed)
   }
@@ -102,16 +101,16 @@ export default function KycDocumentActions({ document, applicationStatus, onMess
 
   return (
     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
-      <Button size="small" startIcon={<VisibilityRounded />} onClick={view} disabled={viewing}>View</Button>
+      <Button size="small" onClick={view} disabled={viewing}>{viewing ? 'Opening…' : 'View'}</Button>
       {status === 'ScanPassed' && (
-        <Button size="small" color="success" variant="outlined" startIcon={<CheckCircleRounded />} disabled={!canVerify || busy} onClick={() => verify.mutate()}>
+        <Button size="small" variant="outlined" disabled={!canVerify || busy} onClick={() => verify.mutate()}>
           {verify.isPending ? 'Verifying…' : 'Verify'}
         </Button>
       )}
       {rejectableDoc && (
         <Tooltip title={rejectHint}>
           <span>
-            <Button size="small" color="error" variant="outlined" startIcon={<CancelRounded />} disabled={!canReject || busy}
+            <Button size="small" color="error" disabled={!canReject || busy}
               onClick={() => { setReason(''); setReasonError(''); setRejectOpen(true) }}>
               Reject
             </Button>
@@ -120,12 +119,12 @@ export default function KycDocumentActions({ document, applicationStatus, onMess
       )}
 
       <Dialog open={rejectOpen} onClose={reject.isPending ? undefined : () => setRejectOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ fontWeight: 800 }}>Reject document</DialogTitle>
+        <DialogTitle>Reject this document</DialogTitle>
         <DialogContent>
-          <Alert severity="info" sx={{ mb: 2 }}>Rejecting moves the application to Info Required and notifies the customer with this reason.</Alert>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>We'll email the customer your reason and ask them to upload a new one. The application waits for them until they do.</Typography>
           <TextField
             autoFocus
-            label="Reason (sent to the customer)"
+            label="What's wrong with it? (the customer sees this)"
             value={reason}
             onChange={(e) => { setReason(e.target.value); setReasonError('') }}
             multiline
@@ -136,7 +135,7 @@ export default function KycDocumentActions({ document, applicationStatus, onMess
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="secondary" onClick={() => setRejectOpen(false)} disabled={reject.isPending}>Cancel</Button>
+          <Button onClick={() => setRejectOpen(false)} disabled={reject.isPending}>Cancel</Button>
           <Button color="error" variant="contained" onClick={submitReject} disabled={reject.isPending}>
             {reject.isPending ? 'Rejecting…' : 'Reject document'}
           </Button>

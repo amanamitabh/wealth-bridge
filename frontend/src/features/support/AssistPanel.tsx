@@ -1,8 +1,9 @@
 import {
-  AutoAwesomeRounded, CallRounded, ContentPasteGoRounded, DescriptionRounded, PriorityHighRounded, TrendingDownRounded,
-  TrendingFlatRounded, TrendingUpRounded,
+  CallRounded, DescriptionRounded, PriorityHighRounded, TrendingDownRounded, TrendingFlatRounded, TrendingUpRounded,
 } from '@mui/icons-material'
-import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Divider, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, CircularProgress, Divider, Stack, Typography } from '@mui/material'
+import Panel from '../../components/Panel'
+import { rule } from '../../theme'
 import type { ReactNode } from 'react'
 import type { AssistResult, NextBestAction } from '../../api/support'
 
@@ -21,7 +22,7 @@ type Props = {
 
 const ACTION_UI: Record<NextBestAction, { label: string; icon: ReactNode; hint: string }> = {
   REQUEST_DOCUMENT: { label: 'Request a document', icon: <DescriptionRounded />, hint: 'Adds a document request to your reply.' },
-  ESCALATE_TO_REVIEWER: { label: 'Escalate to reviewer', icon: <PriorityHighRounded />, hint: 'Opens the escalation dialog.' },
+  ESCALATE_TO_REVIEWER: { label: 'Escalate', icon: <PriorityHighRounded />, hint: 'Opens the escalation dialog.' },
   SCHEDULE_CALLBACK: { label: 'Offer a callback', icon: <CallRounded />, hint: 'Adds a callback offer to your reply.' },
   NO_ACTION: { label: 'No action needed', icon: null, hint: '' },
 }
@@ -35,25 +36,26 @@ const trendIcon = (trend: AssistResult['sentiment']['trend']) =>
  */
 export default function AssistPanel({ result, loading, error, stale, replyHasText, canReply, canEscalate, onAnalyse, onUseDraft, onAction }: Props) {
   return (
-    <Card>
-      <CardContent sx={{ p: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1 }}>
-          <Typography variant="h6" sx={{ fontWeight: 800 }}>AI assistant</Typography>
-          <Button size="small" variant={result ? 'outlined' : 'contained'} startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <AutoAwesomeRounded />} onClick={onAnalyse} disabled={loading}>
-            {loading ? 'Analysing…' : result ? 'Re-run' : 'Analyse ticket'}
-          </Button>
-        </Box>
+    <Panel
+      title="Assistant"
+      variant="side"
+      aside={(
+        <Button size="small" variant={result ? 'outlined' : 'contained'} startIcon={loading ? <CircularProgress size={14} color="inherit" /> : undefined} onClick={onAnalyse} disabled={loading}>
+          {loading ? 'Reading the thread…' : result ? 'Read it again' : 'Read the thread'}
+        </Button>
+      )}
+    >
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Suggestions only. Personal data is masked before analysis; review everything before replying.
+          Summarises the conversation and drafts a reply. Names, emails and account numbers are masked first. Nothing is sent until you send it.
         </Typography>
 
         {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
-        {stale && result && <Alert severity="info" sx={{ mb: 2 }}>New messages arrived after this analysis. Re-run it for up-to-date suggestions.</Alert>}
+        {stale && result && <Alert severity="info" sx={{ mb: 2 }}>The customer has written since this was generated. Read the thread again to catch up.</Alert>}
 
         {result && (
           <Stack spacing={2} divider={<Divider flexItem />}>
             <Box>
-              <Typography variant="overline" color="text.secondary">Sentiment</Typography>
+              <Typography variant="h6" component="h3" sx={{ mb: 0.75 }}>How they feel</Typography>
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Chip
                   label={`${result.sentiment.overall} (${result.sentiment.score.toFixed(2)})`}
@@ -62,17 +64,17 @@ export default function AssistPanel({ result, loading, error, stale, replyHasTex
                 <Chip variant="outlined" icon={trendIcon(result.sentiment.trend)} label={result.sentiment.trend} />
               </Box>
               {result.sentiment.escalate && (
-                <Alert severity="error" icon={<PriorityHighRounded />} sx={{ mt: 1.5 }}>Escalation recommended: the customer appears very unhappy or used escalation language.</Alert>
+                <Alert severity="error" icon={<PriorityHighRounded />} sx={{ mt: 1.5 }}>Consider escalating. The customer sounds very unhappy or has asked for a complaint or manager.</Alert>
               )}
             </Box>
 
             <Box>
-              <Typography variant="overline" color="text.secondary">Summary</Typography>
-              <Typography sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{result.summary}</Typography>
+              <Typography variant="h6" component="h3" sx={{ mb: 0.75 }}>What's going on</Typography>
+              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{result.summary}</Typography>
             </Box>
 
             <Box>
-              <Typography variant="overline" color="text.secondary">Suggested next actions</Typography>
+              <Typography variant="h6" component="h3" sx={{ mb: 0.75 }}>Suggested next step</Typography>
               <Stack spacing={1}>
                 {result.nextBestActions.map(({ action, reason }) => {
                   const ui = ACTION_UI[action]
@@ -90,22 +92,21 @@ export default function AssistPanel({ result, loading, error, stale, replyHasTex
             </Box>
 
             <Box>
-              <Typography variant="overline" color="text.secondary">Suggested reply (draft)</Typography>
-              <Box sx={{ p: 1.5, borderRadius: 2, backgroundColor: '#F7F7F5', border: '1px dashed #D9D9D5', mb: 1 }}>
+              <Typography variant="h6" component="h3" sx={{ mb: 0.75 }}>Draft reply</Typography>
+              <Box sx={{ p: 1.5, borderRadius: 2, backgroundColor: '#FFFFFF', border: `1px solid ${rule}`, mb: 1 }}>
                 <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{result.suggestedReply}</Typography>
               </Box>
-              <Button size="small" startIcon={<ContentPasteGoRounded />} disabled={!canReply} onClick={() => onUseDraft(result.suggestedReply)}>
-                {replyHasText ? 'Replace my reply with this draft' : 'Use as reply draft'}
+              <Button size="small" variant="outlined" disabled={!canReply} onClick={() => onUseDraft(result.suggestedReply)}>
+                {replyHasText ? 'Replace my reply with this' : 'Copy into my reply'}
               </Button>
             </Box>
 
             <Typography variant="caption" color="text.secondary">
-              {result.metadata.provider === 'mock' ? 'Generated by the offline rules engine' : `Generated by ${result.metadata.provider}`}
-              {result.metadata.fallback ? ' (fallback: the model was unavailable)' : ''} · {result.metadata.redactionCount} item(s) masked · {result.analyzedMessageCount} message(s) analysed
+              {result.metadata.fallback ? 'The language model was unavailable, so these come from the built-in rules. ' : result.metadata.provider === 'mock' ? 'From the built-in rules. ' : `From ${result.metadata.provider}. `}
+              Read {result.analyzedMessageCount} {result.analyzedMessageCount === 1 ? 'message' : 'messages'} and masked {result.metadata.redactionCount} personal {result.metadata.redactionCount === 1 ? 'detail' : 'details'}.
             </Typography>
           </Stack>
         )}
-      </CardContent>
-    </Card>
+    </Panel>
   )
 }

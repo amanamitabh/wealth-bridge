@@ -1,16 +1,16 @@
-import { RefreshRounded } from '@mui/icons-material'
-import { Alert, Box, Button, Card, Chip, CircularProgress, Link, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, CircularProgress, Link, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material'
 import { useMemo, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import { errorMessage } from '../../api/client'
 import { applicationStatus, documentStatus, documentStatusColor, formatDateTime, humanize } from '../../api/status'
+import FilterTabs from '../../components/FilterTabs'
 import KycDocumentActions from './KycDocumentActions'
 import ReviewLayout from './ReviewLayout'
 import { shortId, useApplicationQueue, useDocumentQueue } from './queries'
 
 type Filter = 'ScanPassed' | 'Quarantined' | 'Verified' | 'Rejected' | 'All'
 const FILTERS: Filter[] = ['ScanPassed', 'Quarantined', 'Verified', 'Rejected', 'All']
-const filterLabel = (f: Filter) => (f === 'ScanPassed' ? 'Awaiting verification' : humanize(f))
+const filterLabel = (f: Filter) => ({ ScanPassed: 'To verify', Quarantined: 'Held by scanner', Verified: 'Verified', Rejected: 'Rejected', All: 'All' })[f]
 
 export default function KycQueuePage() {
   const [filter, setFilter] = useState<Filter>('ScanPassed')
@@ -36,19 +36,23 @@ export default function KycQueuePage() {
   }
 
   return (
-    <ReviewLayout title="KYC documents" actions={<Button startIcon={<RefreshRounded />} onClick={refresh} disabled={documents.isFetching}>Refresh</Button>}>
-      <ToggleButtonGroup exclusive size="small" value={filter} onChange={(_, value: Filter | null) => value && setFilter(value)} sx={{ mb: 2, flexWrap: 'wrap' }}>
-        {FILTERS.map((f) => <ToggleButton key={f} value={f} sx={{ textTransform: 'none', px: 2 }}>{filterLabel(f)} ({countFor(f)})</ToggleButton>)}
-      </ToggleButtonGroup>
+    <ReviewLayout
+      title="Documents to verify"
+      subtitle="Identity documents that passed the virus scan. Check each one against the application before you verify it."
+      actions={<Button variant="outlined" onClick={refresh} disabled={documents.isFetching}>{documents.isFetching ? 'Refreshing…' : 'Refresh'}</Button>}
+    >
+      <Box sx={{ mb: 2 }}>
+        <FilterTabs label="Filter by document status" value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ value: f, label: filterLabel(f), count: countFor(f) }))} />
+      </Box>
 
       {message && <Alert severity={message.severity} sx={{ mb: 2 }} onClose={() => setMessage(null)}>{message.text}</Alert>}
       {documents.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(documents.error, 'Unable to load KYC documents.')}</Alert>}
 
-      <Card>
+      <Box>
         {documents.isLoading ? (
-          <Box sx={{ py: 8, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
+          <Box sx={{ py: 8, display: 'grid', placeItems: 'center' }}><CircularProgress size={28} color="secondary" /></Box>
         ) : rows.length === 0 ? (
-          <Typography sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>No documents in this view.</Typography>
+          <Typography sx={{ py: 4, color: 'text.secondary' }}>{filter === 'ScanPassed' ? 'Nothing waiting. Every scanned document has been checked.' : 'Nothing here. Try another filter.'}</Typography>
         ) : (
           <TableContainer>
             <Table>
@@ -58,7 +62,7 @@ export default function KycQueuePage() {
                   <TableCell>Application</TableCell>
                   <TableCell>Status</TableCell>
                   <TableCell>Updated</TableCell>
-                  <TableCell>Actions</TableCell>
+                  <TableCell><Box component="span" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Actions</Box></TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -67,11 +71,11 @@ export default function KycQueuePage() {
                   return (
                     <TableRow key={doc.id}>
                       <TableCell>
-                        <Typography sx={{ fontWeight: 700 }}>{humanize(doc.documentType)}</Typography>
+                        <Typography sx={{ fontWeight: 650 }}>{humanize(doc.documentType)}</Typography>
                         <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>{doc.fileName}</Typography>
                       </TableCell>
                       <TableCell>
-                        <Link component={RouterLink} to={`/review/applications/${doc.applicationId}`} sx={{ fontFamily: 'monospace' }}>{shortId(doc.applicationId)}</Link>
+                        <Link component={RouterLink} to={`/review/applications/${doc.applicationId}`} sx={{ fontWeight: 600 }}>WB-{shortId(doc.applicationId).toUpperCase()}</Link>
                         <Typography variant="body2" color="text.secondary">{status ? humanize(status) : 'Decided'}</Typography>
                       </TableCell>
                       <TableCell><Chip size="small" label={humanize(documentStatus(doc.status))} color={documentStatusColor(doc.status)} /></TableCell>
@@ -86,7 +90,7 @@ export default function KycQueuePage() {
             </Table>
           </TableContainer>
         )}
-      </Card>
+      </Box>
     </ReviewLayout>
   )
 }

@@ -1,13 +1,14 @@
-import { PriorityHighRounded, RefreshRounded } from '@mui/icons-material'
+import { PriorityHighRounded } from '@mui/icons-material'
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, FormControlLabel, Switch, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, Chip, CircularProgress, FormControlLabel, Link, Switch, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../../api/client'
 import { formatDateTime } from '../../api/status'
 import { ticketStatusColor, ticketStatusLabel, type QueueFilter } from '../../api/support'
+import FilterTabs from '../../components/FilterTabs'
 import AgentLayout from './AgentLayout'
 import { useAgentQueue } from './queries'
 
@@ -28,26 +29,25 @@ export default function AgentQueuePage() {
 
   return (
     <AgentLayout
-      title="Support queue"
-      actions={<Button startIcon={<RefreshRounded />} onClick={() => queue.refetch()} disabled={queue.isFetching}>Refresh</Button>}
+      title="Support tickets"
+      subtitle="Questions from customers, newest activity first. Open one to read the thread and draft a reply."
+      actions={<Button variant="outlined" onClick={() => queue.refetch()} disabled={queue.isFetching}>{queue.isFetching ? 'Refreshing…' : 'Refresh'}</Button>}
     >
       <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
-        <ToggleButtonGroup exclusive size="small" value={filter.status} onChange={(_, status: QueueFilter['status'] | null) => status && setFilter((f) => ({ ...f, status }))} sx={{ flexWrap: 'wrap' }}>
-          {STATUS_FILTERS.map((f) => <ToggleButton key={f.value} value={f.value} sx={{ textTransform: 'none', px: 2 }}>{f.label}</ToggleButton>)}
-        </ToggleButtonGroup>
+        <FilterTabs label="Filter by ticket status" value={filter.status} onChange={(status) => setFilter((f) => ({ ...f, status }))} options={STATUS_FILTERS} />
         <FormControlLabel
           control={<Switch checked={filter.escalatedOnly} onChange={(e) => setFilter((f) => ({ ...f, escalatedOnly: e.target.checked }))} />}
-          label="Escalated only"
+          label="Only escalated"
         />
       </Box>
 
       {queue.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMessage(queue.error, 'Unable to load the support queue.')}</Alert>}
 
-      <Card>
+      <Box>
         {queue.isLoading ? (
-          <Box sx={{ py: 8, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>
+          <Box sx={{ py: 8, display: 'grid', placeItems: 'center' }}><CircularProgress size={28} color="secondary" /></Box>
         ) : rows.length === 0 ? (
-          <Typography sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>No tickets in this view.</Typography>
+          <Typography sx={{ py: 4, color: 'text.secondary' }}>{filter.status === 'Unresolved' && !filter.escalatedOnly ? 'No open tickets. Everyone has an answer.' : 'Nothing here. Try another filter.'}</Typography>
         ) : (
           <TableContainer>
             <Table>
@@ -66,13 +66,13 @@ export default function AgentQueuePage() {
                     <TableCell sx={{ maxWidth: 360 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {ticket.isEscalated && <Chip size="small" color="error" icon={<PriorityHighRounded />} label="Escalated" />}
-                        <Typography sx={{ fontWeight: 700, wordBreak: 'break-word' }}>{ticket.subject}</Typography>
+                        <Link component={RouterLink} to={`/agent/tickets/${ticket.id}`} onClick={(e) => e.stopPropagation()} sx={{ fontWeight: 600, wordBreak: 'break-word', textDecoration: 'none', color: 'text.primary', '&:hover': { textDecoration: 'underline' } }}>{ticket.subject}</Link>
                       </Box>
                     </TableCell>
                     <TableCell><Chip size="small" label={ticketStatusLabel(ticket.status, 'agent')} color={ticketStatusColor(ticket.status, 'agent')} /></TableCell>
                     <TableCell>
                       <Typography variant="body2">{formatDateTime(ticket.lastMessageAtUtc)}</Typography>
-                      <Typography variant="body2" color="text.secondary">by {ticket.lastMessageRole === 'Agent' ? 'agent' : 'customer'}</Typography>
+                      <Typography variant="body2" color="text.secondary">From {ticket.lastMessageRole === 'Agent' ? 'us' : 'the customer'}</Typography>
                     </TableCell>
                     <TableCell>{ticket.messageCount}</TableCell>
                     <TableCell>{formatDateTime(ticket.createdAtUtc)}</TableCell>
@@ -82,7 +82,7 @@ export default function AgentQueuePage() {
             </Table>
           </TableContainer>
         )}
-      </Card>
+      </Box>
     </AgentLayout>
   )
 }
